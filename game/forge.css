@@ -75,28 +75,29 @@ html, body { height: 100%; overflow: hidden; background: #050914; }
 .corner b { font-weight: 800; font-size: 1.5em; color: var(--amber); font-variant-numeric: tabular-nums; }
 #hud .sound { padding: .55em .8em; background: rgba(10, 17, 40, .85); border: .12em solid rgba(255, 255, 255, .35); }
 
-.title:has(.pitch) { background: radial-gradient(ellipse 46% 56% at 6% 88%, rgba(5, 9, 22, .9) 30%, rgba(5, 9, 22, .55) 62%, transparent 100%); }
+.title { background: radial-gradient(ellipse 46% 56% at 6% 88%, rgba(5, 9, 22, .9) 30%, rgba(5, 9, 22, .55) 62%, transparent 100%); }
 .pitch b { display: block; font-size: 2.9em; line-height: 1.12; font-weight: 800; text-shadow: 0 .05em 0 #0a1024, 0 0 .4em #050914; }
 .pitch b:nth-child(1) { color: var(--cyan); } .pitch b:nth-child(2) { color: var(--ivory); } .pitch b:nth-child(3) { color: var(--amber); }
 .actions + .rule { margin-top: 1em; padding: 0; background: none; font-size: 1.5em; } .actions + .rule b { display: inline; margin-right: .5em; }
 
 /* ---- results ---- */
-.results { position: absolute; inset: 0; padding: 2.7em calc(100% - 45.5em) 0 3.5em; background: linear-gradient(90deg, rgba(5, 9, 22, .93) 0, rgba(5, 9, 22, .86) 34em, transparent 58em); }
-.results .kicker { display: block; margin-bottom: .35em; font-size: 1.5em; line-height: 1; font-weight: 700; letter-spacing: .08em; color: var(--mint); }
-.results h1 { font-size: 7.4em; line-height: .88; font-weight: 800; color: var(--ivory); text-shadow: 0 .045em 0 #b3341f, 0 .09em 0 #0a1024; }
+.results { position: absolute; inset: 0; padding: 3em calc(100% - 41em) 0 3.8em; background: linear-gradient(90deg, rgba(5, 9, 22, .9) 0, rgba(5, 9, 22, .78) 28em, transparent 50em); }
+.results .kicker { display: block; margin-bottom: .3em; font-size: 2.6em; line-height: 1; font-weight: 800; letter-spacing: .06em; color: var(--ivory); }
+.results.won .kicker { color: var(--mint); }
+.results h1 { font-size: 8.6em; line-height: .88; font-weight: 800; color: var(--cyan); text-shadow: 0 .045em 0 #b3341f, 0 .09em 0 #0a1024; }
 .results.won h1 { font-size: 5.6em; color: #ffe2a6; text-shadow: 0 .045em 0 #d9780f, 0 .09em 0 #0a1024; }
 .results p { margin-top: .55em; font-size: 1.65em; color: #c9d6f5; }
 .total { display: flex; align-items: flex-end; gap: 1.6em; margin-top: 1em; }
 .total b { font-size: 6.6em; line-height: .85; font-weight: 800; color: var(--amber); font-variant-numeric: tabular-nums; text-shadow: 0 .05em 0 #0a1024; }
 .total span { font-size: 1.5em; line-height: 1.25; padding-bottom: .1em; }
-.total .new { color: #06281c; background: var(--mint); padding: .25em .6em .15em; font-weight: 800; }
+.total .new { white-space: nowrap; color: #06281c; background: var(--mint); padding: .25em .6em .15em; font-weight: 800; }
 .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: .1em 1.3em; margin-top: 1.5em; }
 .facts div { padding: .5em 0 .45em; border-top: .12em solid rgba(255, 186, 69, .5); }
-.facts b { display: block; font-size: 2.35em; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
-.facts span { font-size: 1.08em; color: #b9c8ec; }
-.goals { list-style: none; padding: 0; margin-top: 1.1em; display: flex; gap: .7em; }
-.goals li { flex: 1; font-size: 1.12em; line-height: 1.15; padding: .7em .8em; display: flex; gap: .55em; align-items: center; background: rgba(10, 17, 40, .85); border: .12em solid rgba(255, 255, 255, .2); color: #a9b8dc; }
-.goals li.done { border-color: var(--mint); color: var(--ivory); }
+.facts b { display: block; font-size: 3em; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.facts span { font-size: 1.25em; color: #b9c8ec; }
+.goals { list-style: none; padding: 0; margin-top: 1.3em; display: flex; gap: 1.4em; }
+.goals li { font-size: 1.3em; line-height: 1.15; display: flex; gap: .4em; align-items: center; color: #a9b8dc; }
+.goals li.done { color: var(--ivory); }
 .goals svg { width: 1.7em; height: 1.7em; flex: none; }
 .results .actions { margin-top: 1.4em; }
 #hud .quiet { font-size: 1.5em; padding: .75em 1.1em; background: rgba(10, 17, 40, .88); border: .1em solid rgba(255, 255, 255, .45); }

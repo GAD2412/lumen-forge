@@ -24,10 +24,8 @@ export class ForgeHud {
         <div class="hint panel" hidden></div>
       </section>
       <section class="title" hidden>
-${new URLSearchParams(location.search).get('title') === 'a' ? `<p class="tagline">Draw the Circuit. Reignite the Star.</p>
-        <div class="actions"><button class="start" data-act="start">START</button><div class="keys" role="img" aria-label="Move with the arrow keys">${ARROW(0)}${ARROW(-90)}${ARROW(180)}${ARROW(90)}</div><p class="rule"><b>60 seconds</b>Arrow keys only</p></div>
-        <div class="steps"><span>${STEP_LOOP}Circle machines</span><span>${STEP_RELAY}Restore relays</span><span>${STEP_STAR}Reignite the star</span></div>` : `<p class="pitch"><b>Loop the bugs.</b><b>Light the relays.</b><b>Wake the star.</b></p>
-        <div class="actions"><button class="start" data-act="start">START</button><div class="keys" role="img" aria-label="Move with the arrow keys">${ARROW(0)}${ARROW(-90)}${ARROW(180)}${ARROW(90)}</div></div><p class="rule"><b>60 seconds</b>Arrow keys only</p>`}
+<p class="pitch"><b>Loop the bugs.</b><b>Light the relays.</b><b>Wake the star.</b></p>
+        <div class="actions"><button class="start" data-act="start">START</button><div class="keys" role="img" aria-label="Move with the arrow keys">${ARROW(0)}${ARROW(-90)}${ARROW(180)}${ARROW(90)}</div></div><p class="rule"><b>60 seconds</b>Arrow keys only</p>
       </section>
       <section class="results" hidden></section>
       <div class="corner"><span class="best" hidden></span><button class="sound" data-act="sound" aria-pressed="true">Sound on</button></div>
@@ -93,12 +91,12 @@ ${new URLSearchParams(location.search).get('title') === 'a' ? `<p class="tagline
     const busy = this.motions.has(this.el.banner), low = innerHeight * 0.27, clear = busy && at.y < low ? low : Math.max(innerHeight * 0.19, at.y), taken = this.pops.filter((o) => this.motions.has(o) && Math.abs(o.at.x - at.x) < innerWidth * 0.16 && Math.abs(o.at.y - clear) < innerHeight * 0.1), y = taken.length ? Math.max(...taken.map((o) => o.at.y)) + innerHeight * 0.1 : clear, p = this.pops[this.nextPop]; p.at = { x: at.x, y }; this.nextPop = (this.nextPop + 1) % this.pops.length; p.textContent = text; if (small) p.append(Object.assign(document.createElement('small'), { textContent: small })); p.style.color = color; p.style.fontSize = `${2.5 * size}em`; p.style.left = `${Math.max(90, Math.min(innerWidth - 90, at.x))}px`; p.style.top = `${y}px`; this.motions.set(p, { t: 0, life: 1.1, rise: true }); }
 
   results(r, best, isRecord) {
-    const won = r.survived, h1 = won ? (r.ignited ? 'STAR<br>REIGNITED' : 'FORGE<br>HELD') : 'GAME<br>OVER';
-    const why = r.ignited ? 'The star burns again. Every light in the forge is yours.' : won ? `You held out for the full minute. ${r.guardianDown ? 'Circle the open star to ignite it.' : r.relays === 3 ? 'Next, break ECLIPSE.' : 'Next, restore all three relays.'}` : `KILO ran out of power with ${Math.ceil(RUN_SECONDS - r.time)} seconds left.`;
-    const facts = [[`${Math.floor(r.time)}/${RUN_SECONDS}`, 'Seconds'], [r.captured, 'Captured'], [r.largest, 'Largest capture'], [`×${r.bestChain}`, 'Best combo'], [`${r.relays}/3`, 'Relays'], [r.guardianDown ? 'Broken' : 'Standing', 'ECLIPSE'], [r.hits, 'Hits taken'], [r.ignited ? 'Lit' : 'Dark', 'The star']];
-    const goals = [['survive', 'SURVIVE THE FORGE'], ['relays', 'RESTORE ALL RELAYS'], ['flawless', 'PERFECT INTEGRITY']];
+    const won = r.survived, h1 = won ? (r.ignited ? 'STAR<br>REIGNITED' : 'FORGE<br>HELD') : 'LOOPED!';
+    const why = r.ignited ? 'The star burns again. Every light in the forge is yours.' : won ? `You held out for the full minute. ${r.guardianDown ? 'Circle the open star to ignite it.' : r.relays === 3 ? 'Next, break ECLIPSE.' : 'Next, restore all three relays.'}` : `The bugs roped KILO with ${Math.ceil(RUN_SECONDS - r.time)} seconds to go.`;
+    const facts = [[r.captured, 'Bugs looped'], [`×${r.bestChain}`, 'Best combo'], [`${r.relays}/3`, 'Relays lit'], [r.largest, 'Biggest loop']];
+    const goals = [['survive', 'Last 60 seconds'], ['relays', 'Light all relays'], ['flawless', 'Take no hits']];
     this.el.results.className = `results${won ? ' won' : ''}`;
-    this.el.results.innerHTML = `${won ? '<small class="kicker">GAME OVER — YOU WIN</small>' : ''}<h1>${h1}</h1><p>${why}</p>
+    this.el.results.innerHTML = `<small class="kicker">GAME OVER${won ? ' — YOU WIN' : ''}</small><h1>${h1}</h1><p>${why}</p>
       <div class="total"><b>${number(r.score)}</b>${isRecord ? '<span class="new">NEW RECORD</span>' : `<span>Best<br>${number(best)}</span>`}</div>
       <div class="facts">${facts.map(([v, k]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>
       <ul class="goals">${goals.map(([k, t]) => `<li class="${r.goals[k] ? 'done' : ''}" aria-label="${t}: ${r.goals[k] ? 'done' : 'not yet'}">${r.goals[k] ? TICK : CROSS}${t}</li>`).join('')}</ul>

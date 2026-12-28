@@ -78,7 +78,7 @@ const WIRE_LIGHT = `uniform float uTime; uniform float uLit; uniform float uCell
     float bead = smoothstep(0.34, 0.0, abs(fract(along * 5.0 + uTime * 1.7) - 0.5)) * smoothstep(0.75, 0.2, across);
     vec3 live = vec3(0.95,0.42,0.03) * core * (0.85 + pulse * 0.35) + vec3(0.5,0.3,0.08) * arc + vec3(0.9,0.66,0.28) * bead;
     live = mix(live, uHead * (core * 0.6 + bead * 0.5 + arc * 0.3), smoothstep(0.3, 0.0, along) * 0.8); live = mix(live, uTail * (core * 0.6 + bead * 0.5 + arc * 0.3), smoothstep(0.7, 1.0, along) * 0.8);
-    live *= 1.0 + uSurge * 0.7;
+    live *= 0.6 + uSurge * 0.95; // gold, but never brighter than KILO's own line
     float fill = step(1.0 - along, uCells) * 0.8;
     vec3 dead = mix(vec3(0.3,0.42,0.7) * 0.12, vec3(1.0,0.55,0.12) * 0.55, fill) * core;
     gl_FragColor = vec4(mix(dead, live, uLit), 1.0); }`;

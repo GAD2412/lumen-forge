@@ -297,22 +297,6 @@ export class KiloRobot {
     this.setPower(power);
   }
 
-  /** Title: a leap out of the forge, one arm throwing the thread forward. */
-  poseHero(dt) {
-    this.breathe(dt);
-    const w = Math.sin(this.time * 1.5), w2 = Math.sin(this.time * 1.5 + 0.8);
-    this.body.position.y = 0.16 + w * 0.05;
-    this.body.rotation.set(0.16, 0, -0.1 + w * 0.012);
-    this.torso.rotation.set(-0.02, 0.2, 0.04);
-    this.head.rotation.set(-0.1 + w2 * 0.025, -0.08 + w * 0.03, 0.09);
-    this.legs[0].hip.rotation.set(0.62, 0, 0.1); this.legs[0].foot.rotation.set(0.5, 0, 0);
-    this.legs[1].hip.rotation.set(-0.95, 0, -0.12); this.legs[1].foot.rotation.set(0.15, 0.12, 0);
-    this.arm(0, -0.55, 0.85, 0.9, 0.85);
-    this.arm(1, 0.55, 1.62 + w * 0.02, 0.5, 0.75);
-    this.reel.rotation.x -= dt * 5;
-    this.setMood('focus'); this.setPower(1.25 + w * 0.12);
-  }
-
   /** Title: heels dug in, leaning back on a line pulled tight in both hands. */
   poseHaul(dt) {
     this.breathe(dt);
@@ -338,20 +322,19 @@ export class KiloRobot {
     this.setMood('happy'); this.setPower(1.6);
   }
 
-  /** Results, lost: shoulders down, spool sputtering, eyes at half mast. */
-  poseDefeat(dt) {
+  /** Results, lost: sat down, arms pinned by its own line, tugging at it. */
+  poseTied(dt) {
     this.breathe(dt);
-    const sigh = Math.sin(this.time * 1.3);
-    this.body.position.y = -0.3 + sigh * 0.012; this.body.rotation.set(0.12, 0, 0.05);
-    this.torso.rotation.set(0.26 + sigh * 0.02, 0, 0.05); this.head.rotation.set(0.2 + sigh * 0.03, -0.12, 0.14);
-    this.legs[0].hip.rotation.set(-1.25, 0, 0.3); this.legs[0].foot.rotation.set(-0.2, 0, 0);
-    this.legs[1].hip.rotation.set(-1.2, 0, -0.34); this.legs[1].foot.rotation.set(-0.2, 0, 0);
-    this.arm(0, 0.32, 0.12, 0.5, 0.4); this.arm(1, 0.5, 0.1, 0.35, 0.3);
-    this.spool.rotation.z = 0.24;
-    this.setMood('tired'); this.setPower(Math.sin(this.time * 23) > 0.86 ? 0.8 : 0.16);
+    const t = this.time, tug = Math.max(0, Math.sin(t * 2.2)) ** 3, w = Math.sin(t * 17) * tug;
+    this.body.position.y = -0.3; this.body.rotation.set(0.02, w * 0.05, 0.05 + w * 0.05);
+    this.torso.rotation.set(0.06, 0, w * 0.04); this.head.rotation.set(-0.06 - tug * 0.06, -0.1 + Math.sin(t * 1.1) * 0.12, 0.1 + w * 0.06);
+    this.legs[0].hip.rotation.set(-1.25 - tug * 0.12, 0, 0.3); this.legs[0].foot.rotation.set(-0.2, 0, 0);
+    this.legs[1].hip.rotation.set(-1.2 + tug * 0.12, 0, -0.34); this.legs[1].foot.rotation.set(-0.2, 0, 0);
+    this.arm(0, 0.1, 0.1, 0.35, 0.2); this.arm(1, 0.1, 0.1, 0.35, 0.2);
+    this.setMood('hurt'); this.setPower(0.75);
   }
 
-  resetPose() { this.spool.rotation.z = 0; this.body.rotation.set(0, 0, 0); this.legs.forEach((l) => { l.hip.rotation.set(0, 0, 0); l.foot.rotation.set(0, 0, 0); }); this.gesture = this.recoil = this.pulse = 0; this.pose.yaw = Math.PI; }
+  resetPose() { this.body.rotation.set(0, 0, 0); this.legs.forEach((l) => { l.hip.rotation.set(0, 0, 0); l.foot.rotation.set(0, 0, 0); }); this.gesture = this.recoil = this.pulse = 0; this.pose.yaw = Math.PI; }
 
   cheer() { this.gesture = 1; this.pulse = 1; }
   flinch() { this.recoil = 1; }
