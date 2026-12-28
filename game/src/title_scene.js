@@ -104,7 +104,7 @@ export class TitleScene {
     const { view } = this; this.mode = mode; this.root.visible = Boolean(mode); view.space.place(mode ? 'title' : 'play');
     if (!mode) { this.stage.camera.fov = 24; this.stage.camera.updateProjectionMatrix(); view.kilo.root.visible = view.halo.visible = view.shadow.visible = true; this.stage.bloom.strength = 0.24; view.forge.relays.forEach((r) => { r.badge.visible = true; }); return; }
     this.stage.bloom.strength = 0.16; view.forge.relays.forEach((r) => { r.badge.visible = false; });
-    view.kilo.root.visible = view.halo.visible = view.shadow.visible = false; view.trail.floor.mesh.visible = view.trail.curtain.mesh.visible = false; view.eclipse.root.visible = false; view.marks.show(null, 0); view.fields.show([], 0, 0); view.ties.show(null, null, 0); view.orbs.clear(); view.cast.clear();
+    view.kilo.root.visible = view.halo.visible = view.shadow.visible = false; view.trail.floor.mesh.visible = view.trail.curtain.mesh.visible = false; view.eclipse.root.visible = false; view.marks.show(null, 0); view.fields.show([], 0, 0); view.ties.show(null, null, 0); view.flash.promise(null); view.orbs.clear(); view.cast.clear();
     this.hero.resetPose(); this.word.root.visible = mode === 'title'; this.prize.root.visible = mode === 'won';
     if (mode === 'title') view.forge.snap([0, 1, 2].map((i) => this.lit(i)));
     this.layout();

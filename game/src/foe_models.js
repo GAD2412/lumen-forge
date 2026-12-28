@@ -28,7 +28,7 @@ export function makeMarkers() {
   const locked = draw((g) => { // four brackets that close in: this one is inside
     g.lineWidth = 15; g.lineJoin = 'miter'; g.lineCap = 'butt'; for (let i = 0; i < 4; i += 1) { g.save(); g.rotate((i / 4) * TAU + TAU / 8); g.beginPath(); g.moveTo(70, -44); g.lineTo(114, 0); g.lineTo(70, 44); g.stroke(); g.restore(); }
   });
-  return { locked: Object.assign(make(locked, 0x62f5b1, 1.9), { depthTest: false }), danger: make(danger, 0xff2f6a, 1.5), mine: make(mine, 0xff3524, 1.8), lane: make(lane, 0xff5a2a, 1.6), shield: make(danger, 0xb9c4e8, 0.9) };
+  return { locked: make(locked, 0x62f5b1, 1.1), danger: make(danger, 0xff2f6a, 1.5), mine: make(mine, 0xff3524, 1.8), lane: make(lane, 0xff5a2a, 1.6), shield: make(danger, 0xb9c4e8, 0.9) };
 }
 
 const FLAT = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -296,7 +296,7 @@ export class FoeCast {
       let model = this.shown.get(foe.id);
       if (!model) { model = this.idle[foe.kind].pop() ?? this.build(foe.kind); model.kind = foe.kind; model.root.visible = true; this.shown.set(foe.id, model); }
       const inside = Boolean(held?.has(foe.id)); model.held = inside; model.place(foe, time);
-      const size = model.ringSize * (inside ? 1.3 + 0.08 * Math.sin(time * 12) : 1);
+      const size = model.ringSize * (inside ? 1.2 + 0.08 * Math.sin(time * 12) : 1);
       if (foe.kind !== 'mine') model.ring.scale.setScalar(size);
       if (inside) { model.ring.material = this.marks.locked; model.ring.visible = true; model.ring.rotation.y = 0; }
     }

@@ -121,14 +121,14 @@ const FILL_MAX = 512; // corners: a line of the longest life KILO can fly, with 
 export class CircuitFlash {
   constructor(scene, n = 4) {
     this.scene = scene;
-    this.pool = Array.from({ length: n }, () => {
-      const uniforms = { uT: { value: 1 }, uC: { value: new T.Color() }, uMid: { value: new T.Vector3() }, uBad: { value: 0 } };
+    this.pool = Array.from({ length: n + 1 }, () => {
+      const uniforms = { uT: { value: 1 }, uC: { value: new T.Color() }, uMid: { value: new T.Vector3() }, uBad: { value: 0 }, uA: { value: 0.8 } };
       // Painted, not added: it darkens the floor to deep teal, so the machines on it stand out instead of dissolving in light.
       const corners = new Float32Array(FILL_MAX * 3).fill(0.045), shape = new T.BufferGeometry(); shape.setAttribute('position', new T.BufferAttribute(corners, 3).setUsage(T.DynamicDrawUsage)); shape.setIndex(new T.BufferAttribute(new Uint16Array(FILL_MAX * 3), 1).setUsage(T.DynamicDrawUsage));
-      const fill = new T.Mesh(shape, additive({ blending: T.NormalBlending, uniforms, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }', fragmentShader: `uniform float uT; uniform vec3 uC; uniform vec3 uMid; varying vec3 vP;
+      const fill = new T.Mesh(shape, additive({ blending: T.NormalBlending, uniforms, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }', fragmentShader: `uniform float uT; uniform vec3 uC; uniform vec3 uMid; uniform float uA; varying vec3 vP;
         float hex(vec2 p){ p.x *= 1.1547; p.y += mod(floor(p.x), 2.0) * 0.5; p = abs(fract(p) - 0.5); return abs(max(p.x * 1.5 + p.y, p.y * 2.0) - 1.0); }
         void main(){ float r = length(vP.xz - uMid.xy) / uMid.z, front = 1.0 - uT * 1.25; float lattice = smoothstep(0.12, 0.0, hex(vP.xz * 1.9)); float off = (r - front) * 7.0, edge = exp(-off * off); float flash = exp(-uT * 7.0);
-          gl_FragColor = vec4(uC * (0.2 + flash * 0.4 + lattice * 0.16 + edge * 0.35), 0.8 * (1.0 - smoothstep(0.6, 1.0, uT))); }` }));
+          gl_FragColor = vec4(uC * (0.2 + flash * 0.4 + lattice * 0.16 + edge * 0.35), uA * (1.0 - smoothstep(0.6, 1.0, uT))); }` }));
       fill.renderOrder = 1; fill.frustumCulled = false; fill.visible = false; scene.add(fill);
       const holder = new T.Group(); scene.add(holder);
       const rope = new Strip(holder, 480, false, `uniform float uT; uniform float uBad; varying vec3 vD; void main(){ float c = smoothstep(0.45, 0.0, abs(vD.x)), run = uT * 2.1 - vD.z; float pulse = smoothstep(0.16, 0.0, abs(run - 0.05)) + 0.35 * step(0.0, run);
@@ -136,20 +136,27 @@ export class CircuitFlash {
       rope.mesh.visible = false; rope.mesh.renderOrder = 4;
       return { uniforms, fill, holder, rope, t: 1, mid: { x: 0, z: 0 } };
     });
-    this.next = 0;
+    this.next = 0; this.soon = this.pool.pop(); this.soon.uniforms.uC.value.set(0x62f5b1); // the region that closing now would make
   }
+
+  /** Written into buffers made once: a new geometry for every catch is what made the count of live geometries wander. */
+  pour(f, poly) {
+    let x = 0, z = 0, reach = 0.5; for (const p of poly) { x += p.x / poly.length; z += p.z / poly.length; } for (const p of poly) reach = Math.max(reach, Math.hypot(p.x - x, p.z - z));
+    const tri = T.ShapeUtils.triangulateShape(poly.map((p) => new T.Vector2(p.x, p.z)), []), { position } = f.fill.geometry.attributes, { index } = f.fill.geometry;
+    poly.forEach((p, i) => position.setXYZ(i, p.x, 0.045, p.z)); tri.forEach((t, i) => index.setXYZ(i * 3, t[0], t[1], t[2])); position.needsUpdate = index.needsUpdate = true; f.fill.geometry.setDrawRange(0, tri.length * 3);
+    f.uniforms.uMid.value.set(x, z, reach); f.fill.visible = true; return { x, z, reach };
+  }
+
+  /** A faint pool of mint where a loop is about to shut, so what it will take can be read at a glance. */
+  promise(poly, time) { const { soon } = this; soon.fill.visible = Boolean(poly); if (!poly) return; if (poly !== soon.poly) { soon.poly = poly; this.pour(soon, poly); } soon.uniforms.uT.value = 0.3; soon.uniforms.uA.value = 0.5 + 0.12 * Math.sin(time * 9); }
 
   /** `lent`: how many of the last corners start a side that a conduit lent. `good` false is a spoiled region. */
   fire(poly, hex, lent = 0, good = true) {
     const f = this.pool[this.next]; this.next = (this.next + 1) % this.pool.length;
-    let x = 0, z = 0; for (const p of poly) { x += p.x; z += p.z; } x /= poly.length; z /= poly.length;
-    let reach = 0.5; for (const p of poly) reach = Math.max(reach, Math.hypot(p.x - x, p.z - z));
-    // Written into buffers made once: a new geometry for every catch is what made the count of live geometries wander.
-    const tri = T.ShapeUtils.triangulateShape(poly.map((p) => new T.Vector2(p.x, p.z)), []), { position } = f.fill.geometry.attributes, { index } = f.fill.geometry;
-    poly.forEach((p, i) => position.setXYZ(i, p.x, 0.045, p.z)); tri.forEach((t, i) => index.setXYZ(i * 3, t[0], t[1], t[2])); position.needsUpdate = index.needsUpdate = true; f.fill.geometry.setDrawRange(0, tri.length * 3);
+    const { x, z, reach } = this.pour(f, poly);
     f.rope.lay(poly.length + 1, (i) => { const p = poly[i % poly.length]; return { x: p.x - x, z: p.z - z, age: lent > 0 && i >= poly.length - lent ? 1 : 0, s: i / poly.length }; }, 0.24);
     f.holder.position.set(x, 0.05, z); f.holder.scale.setScalar(1); f.squeeze = good; f.uniforms.uBad.value = good ? 0 : 1;
-    f.uniforms.uC.value.set(hex); f.uniforms.uMid.value.set(x, z, reach); f.t = 0; f.fill.visible = true;
+    f.uniforms.uC.value.set(hex); f.t = 0;
     return { x, z, reach };
   }
 

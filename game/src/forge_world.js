@@ -239,7 +239,7 @@ export class ForgeWorld {
   }
 
   /**
-   * What KILO would catch by going straight to the best closing edge near him: {x, z, held, guardian, via}, or null.
+   * What KILO would catch by going straight to the best closing edge near him: {x, z, held, guardian, via, poly}, or null.
    * It asks the same geometry as the real closing, so what it marks is what a clean finish takes.
    */
   preview() {
@@ -258,7 +258,7 @@ export class ForgeWorld {
     for (const s of spots) {
       const poly = s.poly(), caught = this.foes.filter((f) => this.capturable(f) && encloses(poly, f.x, f.z, 0));
       const g = this.guardian, guardian = Boolean(g && g.state === 'open' && encloses(poly, g.x, g.z, 0)), worth = caught.length + (guardian ? 6 : 0) - s.d * 0.25;
-      if ((caught.length > 0 || guardian) && polygonArea(poly) >= TRAIL.minArea && (best === null || worth > best.worth)) best = { x: s.x, z: s.z, held: caught.map((f) => f.id), guardian, via: s.via, worth };
+      if ((caught.length > 0 || guardian) && polygonArea(poly) >= TRAIL.minArea && (best === null || worth > best.worth)) best = { x: s.x, z: s.z, held: caught.map((f) => f.id), guardian, via: s.via, poly, worth };
     }
     return best;
   }

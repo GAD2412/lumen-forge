@@ -138,6 +138,7 @@ export class ForgeView {
     this.trail.update(t, world, Math.hypot(kilo.vx, kilo.vz) > 0.4 ? this.spool : kilo);
     if (Math.hypot(kilo.vx, kilo.vz) > 3 && Math.random() < 0.6) this.sparks.add(this.spool.x, 0.3, this.spool.z, (Math.random() - 0.5) * 2 - kilo.vx * 0.15, 1.2 * Math.random(), (Math.random() - 0.5) * 2 - kilo.vz * 0.15, 0.25, 1.1, 1.5, 0.35, 0.045);
     if ((this.previewIn -= dt) <= 0) { this.previewIn = PREVIEW_EVERY; this.preview = world.over ? null : world.preview(); this.held = new Set(this.preview?.held); }
+    this.flash.promise(this.preview?.poly, t);
     if ((this.endsLeft -= dt) <= 0) this.ends = []; this.ties.show(world, this.preview, t, this.ends); this.cast.sync(world.foes, t, this.held); this.cast.updateLeaving(dt);
     const g = world.guardian; this.eclipse.root.visible = Boolean(g); if (g) this.eclipse.place(g, t); this.marks.show(g, t); this.fields.show(world.fields, world.time, t);
     world.relays.forEach((r, i) => { this.shown[i].charge = Math.max(0, Math.min(1, 1 - (r.readyAt - world.time) / RELAY.recharge)); });
