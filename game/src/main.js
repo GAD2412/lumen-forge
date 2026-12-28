@@ -95,14 +95,14 @@ export class LumenForge {
         const above = view.project(midX, 0, Math.min(...zs)), below = view.project(midX, 0, Math.max(...zs)), kilo = at(), far = (p) => Math.hypot(p.x - kilo.x, p.y - kilo.y);
         above.y -= innerHeight * 0.07; below.y += innerHeight * 0.075; const spot = above.y > innerHeight * 0.26 && (below.y > innerHeight * 0.82 || far(above) > far(below)) ? above : { x: below.x, y: Math.min(innerHeight * 0.82, below.y) };
         this.besideKilo(spot, innerWidth * 0.2);
-        hud.pop(count, spot, living ? '#ffd27a' : '#a9f6ff', 1 + Math.min(0.5, n / 12), `${living ? `LIVING ×${e.power} · ` : ''}+${e.points.toLocaleString('en-US')}`);
+        hud.pop(count, spot, living ? '#ffd27a' : '#a9f6ff', 1 + Math.min(0.5, n / 12), `+${e.points.toLocaleString('en-US')}${living ? ` · LIVING ×${e.power}` : ''}`);
         if (n >= 4 || living) this.slow = 0.055; break;
       }
-      case 'relay': hud.banner(`RELAY ${e.live}/3`, e.live === 3 ? '+4,500. All conduits live' : '+1,500. Its conduit is live', '#ffd27a'); this.slow = 0.07; hud.say(`Relay restored. ${e.live} of 3.`); break;
+      case 'relay': hud.banner(`RELAY ${e.live}/3`, e.live === 3 ? '+4,500. The whole ring is live' : '+1,500. Its gold line is yours to use', '#ffd27a'); this.slow = 0.07; hud.say(`Relay restored. ${e.live} of 3.`); break;
       case 'charge_relay': sound.cue('feed', e.cells); break;
       case 'phase': sound.play(e.index); if (e.index < 4) hud.banner(e.name, ['', 'Stingers dash along the red lane', 'Severs cut the line. Mines spoil a loop', 'Catch wisps while the shield is open'][e.index]); break;
       case 'guardian': sound.cue('guardian'); hud.banner('ECLIPSE', world.relaysLive === 3 ? 'Your relays knock it open. Circle it' : 'Dodge, then circle its open core', '#ff8aa8'); hud.say('Eclipse, the corrupted guardian, has arrived.'); break;
-      case 'guardianHit': sound.cue('guardianHit'); hud.pop(`−${e.amount}`, this.besideKilo(view.project(e.x, 4.2, e.z)), e.by === 'loop' ? '#ff9db8' : '#ffd27a', 1.4, e.by === 'loop' ? 'ARMOUR TORN' : e.by === 'solar' ? 'SOLAR STRIKE' : 'RELAY STRIKE'); this.slow = 0.07; break;
+      case 'guardianHit': sound.cue('guardianHit'); if (e.health > 0) hud.pop(`−${e.amount}`, this.besideKilo(view.project(e.x, 4.2, e.z)), e.by === 'loop' ? '#ff9db8' : '#ffd27a', 1.4, e.by === 'loop' ? 'ARMOUR TORN' : e.by === 'solar' ? 'SOLAR STRIKE' : 'RELAY STRIKE'); this.slow = 0.07; break;
       case 'guardianDown': sound.cue('guardianDown'); hud.banner('ECLIPSE BROKEN', world.relaysLive === 3 ? 'Circle the star to ignite it' : 'Restore the relays to open the star', '#ffc65c'); this.slow = 0.14; break;
       case 'ignite': sound.cue('ignite'); hud.banner('STAR REIGNITED', '+10,000. Every catch scores double', '#ffdf9a'); this.slow = 0.16; break;
       case 'hurt': sound.cue('hurt'); hud.hurt(); this.slow = 0.08; hud.say(`Hit. Integrity ${e.left}.`); break;

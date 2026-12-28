@@ -71,7 +71,7 @@ function thread(points, radius) {
  */
 const STAGES = {
   title: {
-    eye: [-1.6, 4.7, 12.4], look: [-1.6, 1.3, 0], sky: [5.4, 4.4, -26, 2.2], kilo: [1.36, 1.9, 1.3, -0.62], loop: [-0.96, 3.15, 1.62, 1.34], live: [0],
+    eye: [-1.6, 4.7, 12.4], look: [-1.6, 1.3, 0], sky: [5.4, 4.4, -26, 2.2], kilo: [1.36, 1.9, 1.3, -0.62], loop: [-0.96, 3.15, 1.62, 1.34], live: [0, 1],
     bugs: [[-1.55, 3.62, 0.35, 0.8], [-0.35, 3.78, -0.12, 0.9], [-1.05, 2.75, 0.15, 0.8], [0.04, 2.75, -0.3, 0.78], [-1.88, 2.65, 0.5, 0.66]],
   },
   lost: {
@@ -86,8 +86,7 @@ const STAGES = {
 
 export class TitleScene {
   constructor(view) {
-    this.view = view; this.stage = view.stage; const m = view.mats, plan = new URLSearchParams(location.search).get('plan');
-    if (plan) Object.assign(STAGES.title, JSON.parse(plan));
+    this.view = view; this.stage = view.stage; const m = view.mats;
     this.root = new T.Group(); this.stage.scene.add(this.root); this.root.visible = false;
     this.hero = new KiloRobot(m); this.root.add(this.hero.root);
     this.word = new Wordmark(m); this.rig = new T.Group(); this.rig.add(this.word.root); this.root.add(this.rig); // the lettering hangs before the camera
@@ -103,7 +102,7 @@ export class TitleScene {
   show(mode) {
     const { view } = this; this.mode = mode; this.root.visible = Boolean(mode); view.space.place(mode ? 'title' : 'play');
     if (!mode) { this.stage.camera.fov = 24; this.stage.camera.updateProjectionMatrix(); view.kilo.root.visible = view.halo.visible = view.shadow.visible = true; this.stage.bloom.strength = 0.24; view.forge.relays.forEach((r) => { r.badge.visible = true; }); return; }
-    this.stage.bloom.strength = 0.16; view.forge.relays.forEach((r) => { r.badge.visible = false; });
+    this.stage.bloom.strength = mode === 'title' ? 0.24 : 0.16; view.forge.relays.forEach((r) => { r.badge.visible = false; });
     view.kilo.root.visible = view.halo.visible = view.shadow.visible = false; view.trail.floor.mesh.visible = view.trail.curtain.mesh.visible = false; view.eclipse.root.visible = false; view.marks.show(null, 0); view.fields.show([], 0, 0); view.ties.show(null, null, 0); view.flash.promise(null); view.orbs.clear(); view.cast.clear();
     this.hero.resetPose(); this.word.root.visible = mode === 'title'; this.prize.root.visible = mode === 'won';
     if (mode === 'title') view.forge.snap([0, 1, 2].map((i) => this.lit(i)));
@@ -132,7 +131,7 @@ export class TitleScene {
     if (this.mode === 'title') {
       const [cx, cz, rx, rz] = c.loop, ring = Array.from({ length: 29 }, (_, i) => { const a = -0.35 - (i / 28) * Math.PI * 2; return [cx + Math.cos(a) * rx, 0.22, cz + Math.sin(a) * rz]; }), K = ring[0];
       hero.poseHaul(0); hero.root.updateMatrixWorld(true); const A = hero.arms[0].hand.getWorldPosition(V()), B = this.grip = hero.arms[1].hand.getWorldPosition(V());
-      this.line = thread([[A.x, A.y, A.z], [B.x, B.y, B.z], ...[0.25, 0.5, 0.75].map((k) => [B.x + (K[0] - B.x) * k, B.y + (K[1] - B.y) * k, B.z + (K[2] - B.z) * k]), ...ring], 0.055); // straight to the floor: it is under tension
+      this.line = thread([[A.x, A.y, A.z], [B.x, B.y, B.z], ...[0.25, 0.5, 0.75].map((k) => [B.x + (K[0] - B.x) * k, B.y + (K[1] - B.y) * k, B.z + (K[2] - B.z) * k]), ...ring], 0.075); // straight to the floor: it is under tension
       this.catch = new T.Mesh(new T.ShapeGeometry(new T.Shape(ring.slice(0, -1).map(([x, , z]) => new T.Vector2(x, -z)))).rotateX(-Math.PI / 2), this.floor); this.catch.position.y = 0.05; this.root.add(this.catch);
     } else if (this.mode === 'lost') {
       hero.poseTied(0); hero.root.updateMatrixWorld(true); const o = hero.torso.getWorldPosition(V()), k = c.kilo[2], [bx, bz] = c.bugs[0], turns = 3.5, coils = Array.from({ length: 50 }, (_, i) => { const t = i / 49, a = 1.9 + t * turns * Math.PI * 2; return [o.x + Math.cos(a) * 0.86 * k, o.y + (0.3 - 0.62 * t + 0.05 * Math.sin(a * 2)) * k, o.z + Math.sin(a) * 0.66 * k]; }), E = coils.at(-1);
@@ -146,7 +145,7 @@ export class TitleScene {
     this.heat += ((mode === 'lost' ? 0.12 : 1) - this.heat) * (1 - Math.exp(-dt * 3)); this.star.update(t, this.heat); this.warm.intensity = 16 * this.heat;
     if (this.line) this.line.uniforms.uTime.value = t;
     if (mode === 'title') {
-      this.word.update(t); hero.poseHaul(dt); this.floor.opacity = 0.46 + 0.1 * Math.sin(t * 5);
+      this.word.update(t); hero.poseHaul(dt); this.floor.opacity = 0.7 + 0.12 * Math.sin(t * 5);
       if ((this.next -= dt) < 0) { this.next = 0.16; const a = Math.random() * 6; view.orbs.send({ x: c.loop[0] * 0.4 + Math.cos(a) * 0.7, z: c.loop[1] - 3.4 }, { x: 0, y: 1.3, z: -RELAY.orbit }, 0, RELAY_INK[0]); } // their light wakes the first relay
       if (Math.random() < 0.6) view.sparks.burst(this.grip.x, this.grip.y, this.grip.z + 0.1, 1, 1.6, SPARK, { life: 0.6, size: 0.022 });
     } else if (mode === 'won') { hero.poseVictory(dt); hero.arms[1].hand.getWorldPosition(this.prize.root.position); this.prize.root.position.y += 0.5; this.prize.root.position.z += 0.1; this.prize.update(t * 1.6, 1); } else hero.poseTied(dt);

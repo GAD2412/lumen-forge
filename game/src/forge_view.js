@@ -33,7 +33,7 @@ export class ForgeView {
     this.trail = new PlasmaTrail(this.arena); this.sparks = new SparkPool(this.arena); this.rings = new ShockRings(this.arena); this.flash = new CircuitFlash(this.arena);
     this.orbs = new LightOrbs(this.arena, this.sparks); this.marks = new StrikeMarks(this.arena); this.ties = new AnchorMarks(this.arena); this.fields = new FieldMarks(this.arena);
     this.time = 0; this.turn = 0; this.spool = new T.Vector3(); this.point = new T.Vector3();
-    this.eye = new T.Vector3(); this.look = new T.Vector3(); this.push = 0; this.lens = { pitch: 0.9, distance: 35, z: 0.15 };
+    this.eye = new T.Vector3(); this.look = new T.Vector3(); this.push = 0; this.lens = { pitch: 0.8, distance: 32, z: 0.35 };
     this.preview = null; this.previewIn = 0; this.ends = []; this.endsLeft = 0; // the anchors of the circuit that has just closed
     this.shown = [0, 1, 2].map(() => ({ live: false, cells: 0, charge: 1 })); // what the relays look like: they fill when the light arrives
   }
@@ -79,9 +79,9 @@ export class ForgeView {
       const target = relay ? { live: relay.live, cells: relay.cells } : null, index = e.relay;
       e.caught.forEach((c, i) => {
         this.cast.capture(c.id, mid.x, mid.z); sparks.burst(c.x, 0.6, c.z, big ? 5 : 8, 5, PINK, { life: 0.5 });
-        this.orbs.send(mid, to, 0.4 + i * 0.07, relay ? RELAY_INK[e.relay] : 0x8df4ff, () => {
+        this.orbs.send(mid, to, target?.live ? i * 0.07 : 0.4 + i * 0.07, relay ? RELAY_INK[e.relay] : 0x8df4ff, () => {
           sparks.burst(to.x, 0.8, to.z, 10, 4, tint, { life: 0.5 });
-          if (target && i === n - 1) this.fillRelay(index, target);
+          if (target && i === (target.live ? 0 : n - 1)) this.fillRelay(index, target); // a relay that is back wakes with the first light to reach it
         });
       });
       sparks.burst(mid.x, 0.4, mid.z, 14 + n * 6 + e.chain * 3, 8, MINT, { life: 0.8, size: 0.07 });
