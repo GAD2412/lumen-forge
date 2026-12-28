@@ -75,6 +75,11 @@ html, body { height: 100%; overflow: hidden; background: #050914; }
 .corner b { font-weight: 800; font-size: 1.5em; color: var(--amber); font-variant-numeric: tabular-nums; }
 #hud .sound { padding: .55em .8em; background: rgba(10, 17, 40, .85); border: .12em solid rgba(255, 255, 255, .35); }
 
+.title:has(.pitch) { background: radial-gradient(ellipse 46% 56% at 6% 88%, rgba(5, 9, 22, .9) 30%, rgba(5, 9, 22, .55) 62%, transparent 100%); }
+.pitch b { display: block; font-size: 2.9em; line-height: 1.12; font-weight: 800; text-shadow: 0 .05em 0 #0a1024, 0 0 .4em #050914; }
+.pitch b:nth-child(1) { color: var(--cyan); } .pitch b:nth-child(2) { color: var(--ivory); } .pitch b:nth-child(3) { color: var(--amber); }
+.actions + .rule { margin-top: 1em; padding: 0; background: none; font-size: 1.5em; } .actions + .rule b { display: inline; margin-right: .5em; }
+
 /* ---- results ---- */
 .results { position: absolute; inset: 0; padding: 2.7em calc(100% - 45.5em) 0 3.5em; background: linear-gradient(90deg, rgba(5, 9, 22, .93) 0, rgba(5, 9, 22, .86) 34em, transparent 58em); }
 .results .kicker { display: block; margin-bottom: .35em; font-size: 1.5em; line-height: 1; font-weight: 700; letter-spacing: .08em; color: var(--mint); }

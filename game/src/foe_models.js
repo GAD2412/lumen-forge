@@ -69,11 +69,14 @@ export class ScarabModel extends FoeModel {
     kit.add(m.carapace, head.geometry(26, 18), { p: [0, 0.34, 0.52] });
     kit.add(m.brass, head.panel({ yaw: 0, pitch: 0.75, w: 0.3, h: 0.16, n: 3, lift: () => 0.012, rings: 3, segs: 24 }), { p: [0, 0.34, 0.52] });
     for (const s of [1, -1]) {
-      kit.add(m.magenta, ball(0.07, 12, 8), { p: [s * 0.16, 0.4, 0.68] });
-      kit.add(m.brass, hose([[s * 0.1, 0.46, 0.66], [s * 0.2, 0.68, 0.84], [s * 0.36, 0.74, 1.0]], 0.024, 14, 6)).add(m.brass, ball(0.045, 10, 8), { p: [s * 0.36, 0.74, 1.0] });
+      kit.add(m.brass, hoop(0.15, 0.022, 24, 6), { p: [s * 0.165, 0.45, 0.6], r: [-0.5, 0, 0] }); // the lid that makes it scowl
+      kit.add(m.brass, hose([[s * 0.27, 0.4, 0.56], [s * 0.42, 0.66, 0.7], [s * 0.6, 0.74, 0.92]], 0.026, 14, 6)).add(m.brass, ball(0.05, 10, 8), { p: [s * 0.6, 0.74, 0.92] });
       kit.add(m.darkBrass, hose([[s * 0.08, 0.26, 0.72], [s * 0.17, 0.24, 0.86], [s * 0.06, 0.22, 0.95]], 0.034, 10, 6));
     }
     kit.into(body);
+    this.eyes = joint(body, 0, 0.47, 0.62); const look = new Kit();
+    for (const s of [1, -1]) look.add(m.lampEye, ball(0.15, 20, 14), { p: [s * 0.165, 0, 0], s: [1, 1.08, 0.9] }).add(m.graphite, ball(0.075, 14, 10), { p: [s * 0.15, 0.04, 0.115], s: [1, 1.1, 0.55] });
+    look.into(this.eyes);
     const cover = new Shell(0.27, 0.26, 0.55, 2.35);
     this.covers = [1, -1].map((s) => {
       const hinge = joint(body, s * 0.06, 0.52, 0.3), k = new Kit();
@@ -93,10 +96,14 @@ export class ScarabModel extends FoeModel {
     });
   }
 
+  /** The eyes pop out over their lids when the line closes round it. */
+  scare(k, time) { this.eyes.scale.setScalar(1 + 0.42 * k + 0.05 * k * Math.sin(time * 31)); this.eyes.position.y = 0.47 + 0.13 * k; }
+
   animate(foe, time, dizzy) {
     const step = time * 15 + foe.seed * 9, pace = Math.min(1, Math.hypot(foe.vx, foe.vz) / 2);
     this.legs.forEach((g, i) => { const a = step + i * Math.PI; g.position.y = Math.max(0, Math.sin(a)) * 0.1 * pace; g.rotation.y = Math.cos(a) * 0.17 * pace; });
-    const open = 0.07 + 0.05 * Math.sin(time * 5 + foe.seed * 9) + dizzy * 0.75;
+    this.scare(this.held ? 1 : 0, time + foe.seed * 9);
+    const open = 0.07 + 0.05 * Math.sin(time * 5 + foe.seed * 9) + dizzy * 0.75 + (this.held ? 0.3 : 0);
     this.covers.forEach((c, i) => { c.rotation.z = (i ? 1 : -1) * open; c.rotation.x = open * 0.35; });
   }
 }
@@ -288,8 +295,8 @@ export class FoeCast {
       alive.add(foe.id);
       let model = this.shown.get(foe.id);
       if (!model) { model = this.idle[foe.kind].pop() ?? this.build(foe.kind); model.kind = foe.kind; model.root.visible = true; this.shown.set(foe.id, model); }
-      model.place(foe, time);
-      const inside = Boolean(held?.has(foe.id)), size = model.ringSize * (inside ? 1.3 + 0.08 * Math.sin(time * 12) : 1);
+      const inside = Boolean(held?.has(foe.id)); model.held = inside; model.place(foe, time);
+      const size = model.ringSize * (inside ? 1.3 + 0.08 * Math.sin(time * 12) : 1);
       if (foe.kind !== 'mine') model.ring.scale.setScalar(size);
       if (inside) { model.ring.material = this.marks.locked; model.ring.visible = true; model.ring.rotation.y = 0; }
     }

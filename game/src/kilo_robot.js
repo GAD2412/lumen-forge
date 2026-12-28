@@ -226,12 +226,12 @@ export class KiloRobot {
       if (mood === 'happy') { g.lineWidth = 27; g.beginPath(); g.arc(0, 26, 47, Math.PI * 1.13, Math.PI * 1.87); g.stroke(); }
       else if (mood === 'hurt') { g.lineWidth = 24; g.beginPath(); g.moveTo(-side * -34, -34); g.lineTo(-side * 26, 0); g.lineTo(side * 34, 34); g.stroke(); }
       else {
-        const [rw, rh, tilt] = { focus: [36, 54, 0.1], fierce: [40, 46, 0.24], wow: [47, 62, 0], tired: [42, 30, 0.3] }[mood];
+        const [rw, rh, tilt] = { focus: [36, 54, 0.1], fierce: [40, 46, 0.24], glee: [46, 60, 0.12], wow: [47, 62, 0], tired: [42, 30, 0.3] }[mood];
         const open = Math.max(0.09, 1 - shut);
         g.rotate(side * tilt);
         g.beginPath(); g.ellipse(0, 0, rw, rh * open, 0, 0, TAU); g.fill();
         g.shadowBlur = 0;
-        if (mood === 'focus' || mood === 'fierce' || mood === 'tired') { g.globalCompositeOperation = 'destination-out'; g.beginPath(); const lid = { focus: -0.86, fierce: -0.42, tired: -0.35 }[mood]; g.rect(-rw - 30, -rh - 40, rw * 2 + 60, rh * (1 + lid) + 40); g.fill(); g.globalCompositeOperation = 'source-over'; }
+        if (mood === 'focus' || mood === 'fierce' || mood === 'glee' || mood === 'tired') { g.globalCompositeOperation = 'destination-out'; g.beginPath(); const lid = { focus: -0.86, fierce: -0.42, glee: -0.62, tired: -0.35 }[mood]; g.rect(-rw - 30, -rh - 40, rw * 2 + 60, rh * (1 + lid) + 40); g.fill(); g.globalCompositeOperation = 'source-over'; }
         if (open > 0.5 && mood !== 'tired') { g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(-rw * 0.26, -rh * 0.22, rw * 0.32, rh * 0.26, 0, 0, TAU); g.fill(); }
       }
       g.restore(); return i;
@@ -240,7 +240,8 @@ export class KiloRobot {
     g.shadowColor = '#28d8ff'; g.shadowBlur = 16; g.strokeStyle = g.fillStyle = tint; g.lineWidth = 11;
     g.beginPath();
     const my = H * 0.74;
-    if (mood === 'happy') { g.moveTo(W / 2 - 34, my - 6); g.quadraticCurveTo(W / 2, my + 48, W / 2 + 34, my - 6); g.closePath(); g.fill(); }
+    if (mood === 'glee') { g.moveTo(W / 2 - 62, my - 14); g.quadraticCurveTo(W / 2, my + 2, W / 2 + 62, my - 14); g.quadraticCurveTo(W / 2 + 44, my + 58, W / 2, my + 58); g.quadraticCurveTo(W / 2 - 44, my + 58, W / 2 - 62, my - 14); g.closePath(); g.fill(); }
+    else if (mood === 'happy') { g.moveTo(W / 2 - 34, my - 6); g.quadraticCurveTo(W / 2, my + 48, W / 2 + 34, my - 6); g.closePath(); g.fill(); }
     else if (mood === 'wow') { g.ellipse(W / 2, my + 6, 15, 19, 0, 0, TAU); g.stroke(); }
     else if (mood === 'hurt') { for (let i = 0; i <= 6; i += 1) g.lineTo(W / 2 - 36 + i * 12, my + (i % 2 ? 9 : -5)); g.stroke(); }
     else if (mood === 'tired') { g.moveTo(W / 2 - 24, my + 10); g.quadraticCurveTo(W / 2, my - 8, W / 2 + 24, my + 10); g.stroke(); }
@@ -310,6 +311,19 @@ export class KiloRobot {
     this.arm(1, 0.55, 1.62 + w * 0.02, 0.5, 0.75);
     this.reel.rotation.x -= dt * 5;
     this.setMood('focus'); this.setPower(1.25 + w * 0.12);
+  }
+
+  /** Title: heels dug in, leaning back on a line pulled tight in both hands. */
+  poseHaul(dt) {
+    this.breathe(dt);
+    const w = Math.sin(this.time * 2.1), tug = Math.max(0, Math.sin(this.time * 1.4)) ** 6;
+    this.body.position.y = -0.06; this.body.rotation.set(-0.3 - tug * 0.1, 0, -0.06);
+    this.torso.rotation.set(0.02, 0.16 + w * 0.02, 0); this.head.rotation.set(0.2 + tug * 0.08, 0.5, 0.1 + w * 0.02);
+    this.legs[0].hip.rotation.set(0.5, 0, 0.16); this.legs[0].foot.rotation.set(-0.12, 0, 0);
+    this.legs[1].hip.rotation.set(-0.62, 0, -0.16); this.legs[1].foot.rotation.set(0.86, 0, 0);
+    this.arm(0, 1.05 + tug * 0.15, -0.42, 0.75 + tug * 0.3, 0.95); this.arm(1, 1.25 + tug * 0.1, -0.12, 0.2, 0.95);
+    this.reel.rotation.x -= dt * 9;
+    this.setMood('glee'); this.setPower(1.5 + w * 0.12);
   }
 
   /** Results, won: a small star held high. */
