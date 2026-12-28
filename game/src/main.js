@@ -20,7 +20,10 @@ export class LumenForge {
     this.stage = new ForgeStage(document.getElementById('forge'), { quality: params.get('quality') ?? 'high' });
     this.view = new ForgeView(this.stage); this.scene = new TitleScene(this.view); this.sound = new ForgeSound();
     this.hud = new ForgeHud(document.getElementById('hud'), (what) => this.act(what));
-    this.world = new ForgeWorld(1); this.best = readBest(); this.view.onRelay = () => this.sound.cue('relay');
+    this.world = new ForgeWorld(1); this.best = readBest(); this.view.onRelay = () => { // told as the machine wakes, after the catch that paid for it
+      const n = this.view.shown.filter((s) => s.live).length; this.sound.cue('relay');
+      this.hud.banner(`RELAY ${n}/3`, n === 3 ? '+4,500. The whole ring is live' : '+1,500. Its gold line is yours to use', '#ffd27a');
+    };
     this.input = new ArrowInput((e) => this.key(e), () => this.pause(true));
     this.view.warm(); this.screen = null; this.paused = false; this.slow = 0; this.late = 0; this.frames = [];
     addEventListener('resize', () => { this.stage.resize(); if (this.screen !== 'play') this.scene.layout(); });
@@ -71,10 +74,10 @@ export class LumenForge {
     if (w.ignited) return 'The star burns. Every catch <em>×2</em>';
     if (w.ignitable) return '<em>Circle the star</em> to ignite it';
     if (w.guardian) return w.guardian.state === 'open' ? 'Core open. <em>Circle ECLIPSE</em>' : 'Leave the <b>red marks</b>';
-    if (s.circuits === 0) return 'Draw a <em>loop</em> round the scarabs';
-    if (w.relaysLive === 0) return 'Loop scarabs <em>and a relay</em> together';
-    if (s.living === 0) return w.anchors.length > 0 ? 'Tied. Cross <i>gold</i> again to <em>close</em>' : 'Cross the <i>gold conduit</i>';
-    return w.relaysLive < 3 ? `Restore the relays <em>${w.relaysLive}/3</em>` : 'All relays live. <em>Chain circuits</em>';
+    if (s.circuits === 0) return '<em>Loop</em> the bugs. Do not touch them';
+    if (!this.view.shown.some((r) => r.live)) return 'Loop bugs <em>and a relay</em> together';
+    if (s.living === 0) return w.anchors.length > 0 ? 'Tied. Cross <i>gold</i> again to <em>close</em>' : 'Cross the <i>gold line</i>';
+    return w.relaysLive < 3 ? `Restore the relays <em>${w.relaysLive}/3</em>` : 'Close loops through <i>gold</i> for <em>×2</em>';
   }
 
   /** Words never lie over KILO: anything that would is moved out to the side it leans to. */
@@ -87,7 +90,7 @@ export class LumenForge {
     const { sound, hud, view, world } = this, at = () => view.project(e.x, 1.4, e.z);
     switch (e.type) {
       case 'circuit': {
-        const n = e.caught.length, living = e.via.length > 0; if (living) sound.cue('living', e.run);
+        const n = e.caught.length, living = e.via.length > 0; this.missed = null; if (living) sound.cue('living', e.run);
         if (n === 0) { sound.cue('close'); break; }
         sound.cue('capture', n); if (e.chain > 1) sound.cue('chain', e.chain);
         const count = `${n} CAUGHT`, xs = e.poly.map((p) => p.x), zs = e.poly.map((p) => p.z), midX = (Math.min(...xs) + Math.max(...xs)) / 2;
@@ -95,10 +98,10 @@ export class LumenForge {
         const above = view.project(midX, 0, Math.min(...zs)), below = view.project(midX, 0, Math.max(...zs)), kilo = at(), far = (p) => Math.hypot(p.x - kilo.x, p.y - kilo.y);
         above.y -= innerHeight * 0.07; below.y += innerHeight * 0.075; const spot = above.y > innerHeight * 0.26 && (below.y > innerHeight * 0.77 || far(above) > far(below)) ? above : { x: below.x, y: Math.min(innerHeight * 0.77, below.y) };
         this.besideKilo(spot, innerWidth * 0.2);
-        hud.pop(count, spot, living ? '#ffd27a' : '#a9f6ff', 1 + Math.min(0.5, n / 12), `+${e.points.toLocaleString('en-US')}${living ? ` · LIVING ×${e.power}` : ''}`);
+        hud.pop(count, spot, living ? '#ffd27a' : '#a9f6ff', 1 + Math.min(0.5, n / 12), `+${e.points.toLocaleString('en-US')}`);
         if (n >= 4 || living) this.slow = 0.055; break;
       }
-      case 'relay': hud.banner(`RELAY ${e.live}/3`, e.live === 3 ? '+4,500. The whole ring is live' : '+1,500. Its gold line is yours to use', '#ffd27a'); this.slow = 0.07; hud.say(`Relay restored. ${e.live} of 3.`); break;
+      case 'relay': this.slow = 0.07; hud.say(`Relay restored. ${e.live} of 3.`); break;
       case 'charge_relay': sound.cue('feed', e.cells); break;
       case 'phase': sound.play(e.index); if (e.index < 4) hud.banner(e.name, ['', 'Stingers dash along the red lane', 'Severs cut the line. Mines spoil a loop', 'Catch wisps while the shield is open'][e.index]); break;
       case 'guardian': sound.cue('guardian'); hud.banner('ECLIPSE', world.relaysLive === 3 ? 'Your relays knock it open. Circle it' : 'Dodge, then circle its open core', '#ff8aa8'); hud.say('Eclipse, the corrupted guardian, has arrived.'); break;
@@ -109,7 +112,7 @@ export class LumenForge {
       case 'tick': sound.cue('tick', e.left); break;
       case 'spoiled': sound.cue('spoiled'); hud.pop('SPOILED', at(), '#ff7a62', 1, 'MINE INSIDE'); break;
       case 'idle': hud.pop('EMPTY', at(), '#c9d8f5', 0.8, 'BRING MACHINES'); break;
-      case 'late': sound.cue('late'); hud.pop('TOO LATE', at(), '#c9d8f5', 0.8, 'THE LINE FADED'); break;
+      case 'late': this.missed = { x: e.x, z: e.z, at: world.time + 0.3 }; break; // told only if no loop shuts right after
       case 'exposed': sound.cue('exposed'); if (e.by === 'network') break; hud.pop('CORE OPEN', view.project(e.x, 3.6, e.z), '#ffe2a6', 1); break;
       case 'answer': sound.cue('answer', e.relay); { const r = world.relays[e.relay]; hud.pop(RELAY.names[e.relay], this.besideKilo(view.project(r.x, 0, r.z + 2.6)), RELAY_INK[e.relay], 0.9, ['BLASTS THEM BACK', 'PULLS THEM IN', 'SLOWS THEM'][e.relay]); } break;
       case 'deflect': sound.cue('deflect'); hud.pop('SHIELDED', at(), '#d5dcf2', 0.8); break;
@@ -125,6 +128,7 @@ export class LumenForge {
     const w = this.world; this.debt += dt;
     while (this.debt >= STEP && !w.over) { this.debt -= STEP; w.step(STEP, steer.x, steer.z); }
     this.tell();
+    if (this.missed && w.time > this.missed.at) { this.sound.cue('late'); this.hud.pop('TOO LATE', this.view.project(this.missed.x, 1.4, this.missed.z), '#c9d8f5', 0.8, 'THE LINE FADED'); this.missed = null; }
   }
 
   frame(dt) {

@@ -16,7 +16,8 @@ export function makeMarkers() {
   };
   const make = (map, hex, power) => new T.MeshBasicMaterial({ map, color: glowColor(hex, power), transparent: true, depthWrite: false, blending: T.AdditiveBlending });
   const danger = draw((g) => { // a broken ring with teeth pointing out
-    g.lineWidth = 9; for (let i = 0; i < 4; i += 1) { g.beginPath(); g.arc(0, 0, 84, (i / 4) * TAU + 0.16, ((i + 1) / 4) * TAU - 0.16); g.stroke(); }
+    g.globalAlpha = 0.3; g.beginPath(); g.arc(0, 0, 80, 0, TAU); g.fill(); g.globalAlpha = 1; // a red pool: do not touch
+    g.lineWidth = 13; for (let i = 0; i < 4; i += 1) { g.beginPath(); g.arc(0, 0, 84, (i / 4) * TAU + 0.16, ((i + 1) / 4) * TAU - 0.16); g.stroke(); }
     for (let i = 0; i < 4; i += 1) { g.save(); g.rotate((i / 4) * TAU); g.beginPath(); g.moveTo(100, 0); g.lineTo(78, -13); g.lineTo(78, 13); g.fill(); g.restore(); }
   });
   const mine = draw((g) => { // hazard triangles
@@ -28,7 +29,7 @@ export function makeMarkers() {
   const locked = draw((g) => { // four brackets that close in: this one is inside
     g.lineWidth = 15; g.lineJoin = 'miter'; g.lineCap = 'butt'; for (let i = 0; i < 4; i += 1) { g.save(); g.rotate((i / 4) * TAU + TAU / 8); g.beginPath(); g.moveTo(70, -44); g.lineTo(114, 0); g.lineTo(70, 44); g.stroke(); g.restore(); }
   });
-  return { locked: make(locked, 0x62f5b1, 1.1), danger: make(danger, 0xff2f6a, 1.5), mine: make(mine, 0xff3524, 1.8), lane: make(lane, 0xff5a2a, 1.6), shield: make(danger, 0xb9c4e8, 0.9) };
+  return { locked: make(locked, 0x62f5b1, 1.1), danger: make(danger, 0xff2438, 2), mine: make(mine, 0xff3524, 1.8), lane: make(lane, 0xff5a2a, 1.6), shield: make(danger, 0xb9c4e8, 0.9) };
 }
 
 const FLAT = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -61,7 +62,7 @@ class FoeModel {
 
 export class ScarabModel extends FoeModel {
   constructor(m, marks) {
-    super(m, marks, 1.6);
+    super(m, marks, 2.1);
     const kit = new Kit(), { body } = this, belly = new Shell(0.4, 0.22, 0.52, 2.4);
     kit.add(m.graphite, belly.geometry(28, 18), { p: [0, 0.3, -0.04] });
     kit.add(m.magenta, ball(0.24, 18, 12), { p: [0, 0.42, -0.16], s: [0.72, 0.8, 1.5] }); // the reactor under the plates
@@ -303,10 +304,17 @@ export class FoeCast {
     for (const [id, model] of this.shown) if (!alive.has(id)) { model.root.visible = false; this.idle[model.kind].push(model); this.shown.delete(id); }
   }
 
+  /** A caught machine turns to gold, so prey and threat never look alike. */
+  gild(model, on) {
+    const { carapace, crimson, violetMetal, gilt } = this.mats;
+    model.shells ??= []; if (!model.shells.length) model.body.traverse((o) => { if ([carapace, crimson, violetMetal].includes(o.material)) model.shells.push([o, o.material]); });
+    for (const [mesh, own] of model.shells) mesh.material = on ? gilt : own;
+  }
+
   /** A captured machine jolts up where it stands, then is whirled into the middle of the circuit and shrinks to nothing. */
   capture(id, x, z) {
     const model = this.shown.get(id); if (!model) return;
-    this.shown.delete(id); this.leaving.push({ model, x, z, t: 0, fromX: model.root.position.x, fromZ: model.root.position.z }); model.ring.visible = false;
+    this.shown.delete(id); this.gild(model, true); this.leaving.push({ model, x, z, t: 0, fromX: model.root.position.x, fromZ: model.root.position.z }); model.ring.visible = false;
   }
 
   updateLeaving(dt) {
@@ -316,11 +324,11 @@ export class FoeCast {
       ring.visible = false;
       root.position.set(l.fromX + (l.x - l.fromX) * e, 0, l.fromZ + (l.z - l.fromZ) * e); body.position.y = 0.55 + Math.sin(t * Math.PI * 0.6) * 0.6; body.rotation.y += dt * (8 + 26 * t); body.scale.setScalar(Math.max(0.01, (1 + 0.25 * Math.sin(t * Math.PI)) * (1 - e)));
       if (t < 1) return true;
-      root.visible = false; this.idle[l.model.kind].push(l.model); return false;
+      root.visible = false; this.gild(l.model, false); this.idle[l.model.kind].push(l.model); return false;
     });
   }
 
-  clear() { for (const l of this.leaving) { l.model.root.visible = false; this.idle[l.model.kind].push(l.model); } this.leaving = []; this.sync([], 0); }
+  clear() { for (const l of this.leaving) { l.model.root.visible = false; this.gild(l.model, false); this.idle[l.model.kind].push(l.model); } this.leaving = []; this.sync([], 0); }
 }
 
 /** For the development viewer: the named models in a row. */

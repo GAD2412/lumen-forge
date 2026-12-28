@@ -59,7 +59,7 @@ const FLOOR_LIGHT = `uniform sampler2D uMask; uniform float uTime; uniform vec3 
     vec3 near = vec3(third(d, A), third(d, B), third(d, C));
     vec3 on = near * uLit; float lit = on.x + on.y + on.z; vec3 tint = uTintA * on.x + uTintB * on.y + uTintC * on.z;
     float run = 0.62 + 0.38 * sin(r * 2.4 - uTime * 3.2);
-    vec3 c = tint * line * run * 0.5 + (tint - uTintA * on.x * 0.8 + vec3(0.5,0.1,0.62) * on.x * 0.8) * (0.055 + 0.05 * smoothstep(2.0, 8.0, r));
+    vec3 c = tint * line * run * 0.3 + (tint - uTintA * on.x * 0.8 + vec3(0.5,0.1,0.62) * on.x * 0.8) * (0.055 + 0.05 * smoothstep(2.0, 8.0, r));
     c += vec3(0.45,0.6,1.0) * line * (0.012 + 0.012 * uCharge) * (1.0 - lit);
     c += vec3(1.5,0.95,0.4) * line * uGold * run;
     vec3 pools = vec3(length(vP - A * 5.5), length(vP - B * 5.5), length(vP - C * 5.5));

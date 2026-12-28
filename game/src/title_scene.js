@@ -33,12 +33,12 @@ export class Wordmark {
   constructor(m) {
     this.root = new T.Group();
     this.faces = [faceMaterial([1.0, 0.98, 0.9], [0.5, 0.8, 1.0]), faceMaterial([1.0, 0.74, 0.2], [0.98, 0.3, 0.03])];
-    const top = this.line('LUMEN', this.faces[0], m), low = this.line('FORGE', this.faces[1], m);
+    const top = this.line('LUMEN', this.faces[0], m.cyanSoft, m), low = this.line('FORGE', this.faces[1], m.magentaSoft, m);
     top.group.position.y = 1.13; low.group.scale.x = low.group.scale.y = top.width / low.width; low.group.position.y = 1 - top.width / low.width; this.width = top.width;
     this.low = low.group; this.root.add(top.group, low.group);
   }
 
-  line(text, face, m) {
+  line(text, face, edge, m) {
     const group = new T.Group(); let x = 0;
     for (const ch of text) {
       if (ch === 'O') { // the O is the star itself, held in a brass ring
@@ -47,7 +47,7 @@ export class Wordmark {
         this.star = new LivingStar(0.31, { corona: 4.4, rays: 12 }); ring.add(this.star.root); x += 1.0 + 0.1; continue;
       }
       const [width, shapes] = LETTERS[ch], g = new T.ExtrudeGeometry(shapes, { depth: 0.26, bevelEnabled: true, bevelSize: 0.028, bevelThickness: 0.05, bevelSegments: 4 }); g.translate(0, 0, -0.13);
-      const mesh = new T.Mesh(g, [face, m.brass]); mesh.position.x = x; mesh.castShadow = true; group.add(mesh); x += width + 0.1;
+      const mesh = new T.Mesh(g, [face, edge]); mesh.position.x = x; mesh.castShadow = true; group.add(mesh); x += width + 0.1;
     }
     return { group, width: x - 0.1 };
   }

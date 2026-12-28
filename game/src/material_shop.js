@@ -51,6 +51,7 @@ export function makeMaterials() {
     visor: withRim(physical({ color: 0x050a1b, roughness: 0.07, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.5 }), 0x3aa8ff, 0.5, 3.2),
     obsidian: withRim(physical({ color: 0x1b1430, roughness: 0.34, roughnessMap: castWear, metalness: 0.55, clearcoat: 0.8, clearcoatRoughness: 0.2, envMapIntensity: 1.4 }), 0xf13780, 0.85, 2.4),
     carapace: withRim(physical({ color: 0xe0308a, roughness: 0.36, roughnessMap: castWear, metalness: 0.25, clearcoat: 0.7, clearcoatRoughness: 0.2, envMapIntensity: 1.4 }), 0xff5fa6, 0.95, 2.1),
+    gilt: withRim(physical({ color: 0xffb91f, roughness: 0.3, roughnessMap: castWear, metalness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.18, envMapIntensity: 1.4 }), 0xffe9a0, 1.1, 1.9), // what a caught machine turns to
     crimson: withRim(physical({ color: 0xff5a14, roughness: 0.36, roughnessMap: castWear, metalness: 0.2, clearcoat: 0.8, clearcoatRoughness: 0.18, envMapIntensity: 1.2 }), 0xffb05c, 0.7, 2.4),
     violetMetal: withRim(physical({ color: 0xc01a34, roughness: 0.36, roughnessMap: castWear, metalness: 0.6, clearcoat: 0.7, clearcoatRoughness: 0.2, envMapIntensity: 1.3 }), 0xff7ad8, 0.7, 2.4),
     hazard: withRim(standard({ color: 0xffb02e, roughness: 0.5, metalness: 0.25 }), 0xffd58a, 0.25, 2.6),

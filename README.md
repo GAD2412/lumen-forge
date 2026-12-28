@@ -8,7 +8,7 @@
 
 KILO, a small star-forging robot, trails a line of plasma. Close the line into a loop and every machine inside is caught. Loop a dark relay together with machines and it comes back to life. Restore all three relays, tear the armour off ECLIPSE, then circle the star to reignite it before the minute is up.
 
-![Eight scarabs caught in one loop, closed for KILO by the gold conduits between two relays](screenshots/2-play.jpg)
+![Six bugs caught in one loop, gold inside it, while four more on red still have to be dodged](screenshots/2-play.jpg)
 
 ## The network
 
@@ -17,7 +17,7 @@ The forge starts sealed. Each relay you restore folds the armour off its third o
 1. Cross a conduit. A white anchor ties your line to it, and tied line lasts longer than loose line.
 2. Cross gold again. The conduits between the two anchors close the loop for you.
 
-The floor inside turns green and the machines on it stare in alarm when crossing now would catch them, and a dashed white ring shows where to cross. One conduit multiplies the catch by 1.5, two by 2, and every such catch also feeds the nearest dark relay. A crossing that catches nothing earns nothing, and a stronger network draws more machines.
+The floor inside turns green and the machines on it stare in alarm when crossing now would catch them, and a dashed white ring shows where to cross. Machines standing on red hurt to touch; caught ones turn to gold. One conduit multiplies the catch by 1.5, two by 2, and every such catch also feeds the nearest dark relay. A crossing that catches nothing earns nothing, and a stronger network draws more machines.
 
 Each relay answers a crossing of its own conduit once every six seconds. None of them catches anything. They set up the loop, and you still have to draw it.
 
