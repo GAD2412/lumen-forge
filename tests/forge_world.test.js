@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ForgeWorld } from '../game/src/forge_world.js';
 import { Autopilot, SKILL } from '../game/src/autopilot.js';
+import { CONDUITS, route } from '../game/src/circuit_network.js';
 import { makeFoe } from '../game/src/foe_minds.js';
 import { ARENA_RADIUS, CHAIN, CONDUIT, ECLIPSE, MINE, PLAYER, RELAY, REWARD, RUN_SECONDS, SPAWN, STEP, TRAIL } from '../game/src/forge_rules.js';
 
@@ -142,19 +143,63 @@ test('several enemies touching KILO at once cost one segment, then mercy holds',
 test('the guardian is only hurt while open, and harder by a Living Circuit', () => {
   const w = quietWorld(); w.summonGuardian(); const g = w.guardian, hit = (via) => { g.recoil = 0; w.completeCircuit(box(3, g.x, g.z), { x: 0, z: 0 }, via); };
   g.state = 'charge'; hit(); assert.equal(g.health, ECLIPSE.health);
-  g.state = 'open'; hit(); assert.equal(g.health, ECLIPSE.health - 1); hit([0]); assert.equal(g.health, ECLIPSE.health - 1 - CONDUIT.strike);
+  g.state = 'open'; hit(); assert.equal(g.health, ECLIPSE.health - ECLIPSE.loop[0]); hit([0]); assert.equal(g.health, ECLIPSE.health - ECLIPSE.loop[0] - ECLIPSE.loop[1]);
   while (w.guardian) hit(); assert.equal(w.tally.guardian, REWARD.guardian);
 });
-test('the network KILO rebuilt strikes the guardian as it lands; all three relays knock it open', () => {
+test('the network KILO rebuilt strikes the guardian as it lands and knocks it open', () => {
   for (const live of [0, 2, 3]) {
     const w = quietWorld(); w.relays.forEach((r, i) => { r.live = i < live; }); w.kilo.z = 6; w.summonGuardian(); const g = w.guardian;
     assert.equal(g.health, ECLIPSE.health); while (g.state === 'arrive') w.step(1 / 120, 0, 0);
-    assert.equal(g.health, ECLIPSE.health - live); assert.equal(g.state, live === 3 ? 'open' : 'charge');
+    assert.equal(g.health, ECLIPSE.health - live); assert.equal(g.state, live > 0 ? 'open' : 'charge');
   }
 });
 test('the guardian is solid: KILO slides round it unhurt, and is hurt only by its strikes', () => {
   const w = quietWorld(); w.summonGuardian(); const g = w.guardian; g.state = 'open'; g.clock = -99; w.kilo.x = g.x; w.kilo.z = g.z + 4;
   hold(w, [[0, -1, 1]]); assert.ok(Math.hypot(w.kilo.x - g.x, w.kilo.z - g.z) >= ECLIPSE.radius); assert.equal(w.stats.hits, 0);
+});
+test('two live neighbours are joined by an arc, and crossing it twice closes a loop outside the ring', () => {
+  for (const both of [true, false]) {
+    const w = quietWorld(); w.relays[1].live = true; w.relays[2].live = both; // the arc runs through (0, 5.5)
+    w.kilo.x = -1.2; w.kilo.z = 4.6; w.restartTrail(-1.2, 4.6); place(w, 'scarab', 0, 6.4);
+    hold(w, [[0, 1, 0.32], [1, 0, 0.32], [0, -1, 0.36]]);
+    assert.equal(w.stats.captured, both ? 1 : 0); if (both) assert.deepEqual(seen(w, 'circuit')[0].via, [4]);
+  }
+});
+test('light takes the shortest way through the network', () => {
+  const [, spoke1, , , arc] = CONDUITS, corners = (a, b) => route(a, b).map((p) => [+p.x.toFixed(2), +p.z.toFixed(2)]), r1 = [4.76, 2.75];
+  assert.deepEqual(corners({ conduit: spoke1, s: 2 }, { conduit: spoke1, s: 5 }), []);
+  assert.deepEqual(corners({ conduit: CONDUITS[0], s: 2 }, { conduit: spoke1, s: 2 }), [[0, 0]], 'through the star');
+  assert.deepEqual(corners({ conduit: spoke1, s: 4 }, { conduit: arc, s: 0.5 }), [r1], 'through the relay they share');
+  assert.ok(route({ conduit: arc, s: 2 }, { conduit: arc, s: 9 }).every((p) => Math.abs(Math.hypot(p.x, p.z) - RELAY.orbit) < 0.01), 'along the arc');
+});
+test('SOLAR throws machines clear and dazes them; it catches nothing by itself', () => {
+  const w = quietWorld(); w.relays[0].live = true; const f = place(w, 'scarab', 0.8, -3, { stun: 0, swarm: { x: 0, z: -3, spread: 0 }, slot: 0 }); w.kilo.x = -0.5; w.kilo.z = -3; w.restartTrail(-0.5, -3);
+  hold(w, [[1, 0, 0.12]]); assert.ok(f.stun > 1 && f.vx > 0); assert.equal(w.stats.captured, 0); assert.equal(seen(w, 'answer').length, 1);
+  hold(w, [[-1, 0, 0.5], [1, 0, 0.5]]); assert.equal(seen(w, 'answer').length, 1, 'then it has to charge again');
+});
+test('GRAVITY gathers scattered machines into one small loop', () => {
+  const caught = (relays) => {
+    const w = new ForgeWorld(3, { relays }); w.foes = []; w.swarms = []; w.direct = () => {}; w.relays[1].live = true;
+    for (let i = 0; i < 6; i += 1) { const a = i * 1.05, x = 1.7 + Math.cos(a) * 3.2, z = 3 + Math.sin(a) * 3.2; w.foes.push(makeFoe(w, 'scarab', x, z, { age: 5, swarm: w.swarms[w.swarms.push({ x, z, tx: x, tz: z, wait: 99, spread: 0 }) - 1], slot: 0 })); }
+    w.kilo.x = 2.4; w.kilo.z = 0.6; w.restartTrail(2.4, 0.6); hold(w, [[0, 1, 0.2]]); w.kilo.x = -6; w.kilo.z = -4; hold(w, [[0, 0, 2.8]]); // step away and let it work
+    const at = seen(w, 'answer')[0]; return w.foes.filter((f) => Math.hypot(f.x - at.x, f.z - at.z) < 2.2).length;
+  };
+  assert.ok(caught([1]) >= 5, `${caught([1])}`); assert.ok(caught([]) <= 1, `${caught([])}`);
+});
+test('TEMPEST slows machines and nothing else', () => {
+  const run = (relays) => { const w = quietWorld(); w.options.relays = relays; w.fields = relays.length ? [{ kind: 'tempest', x: 0, z: 0, until: 99 }] : []; const f = place(w, 'stinger', 0, 0, { stun: 0, state: 'dash', aim: 0 }), z0 = f.z; w.kilo.z = -8; const k0 = w.kilo.x; hold(w, [[1, 0, 0.2]]); return [f.z - z0, w.kilo.x - k0]; };
+  const [slow, still] = [run([2]), run([])]; assert.ok(slow[0] < still[0] * 0.5); assert.equal(slow[1], still[1]);
+});
+test('the relays fight ECLIPSE each in their own way, and none of them can finish it', () => {
+  const w = quietWorld(); w.summonGuardian(); const g = w.guardian; g.state = 'charge';
+  w.answerGuardian('solar'); assert.equal(g.health, ECLIPSE.health - 1); g.health = 1; w.answerGuardian('solar'); assert.equal(g.health, 1);
+  w.answerGuardian('gravity'); assert.equal(g.state, 'open'); w.answerGuardian('tempest'); const { clock } = g; hold(w, [[0, 0, 0.5]]); assert.ok(g.clock - clock < 0.25);
+});
+test('a loop tears off one layer, then ECLIPSE breaks away; its strike shorts the arcs it crosses', () => {
+  const w = quietWorld(); w.relays.forEach((r) => { r.live = true; }); w.summonGuardian(); const g = w.guardian; g.state = 'open';
+  w.completeCircuit(box(3, g.x, g.z), { x: 0, z: 0 }); hold(w, [[0, 0, ECLIPSE.slip + 0.05]]); assert.equal(g.state, 'glide');
+  assert.equal(w.conduits.length, 6); hold(w, [[0, 0, ECLIPSE.glide + ECLIPSE.telegraph + 0.1]]); assert.equal(g.state, 'strike'); assert.ok(w.conduits.length < 6);
+  hold(w, [[0, 0, ECLIPSE.short + 0.1]]); assert.equal(w.conduits.length, 6);
 });
 test('scarabs do not walk over the drawn line', () => {
   const w = quietWorld(); w.kilo.x = 5; w.kilo.z = 5; w.restartTrail(-3, 0); for (let i = 1; i < 40; i += 1) w.pushTrailPoint(-3 + i * 0.16, 0);

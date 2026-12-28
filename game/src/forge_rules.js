@@ -33,8 +33,7 @@ export const TRAIL = {
 // any live conduit again closes the region between the two anchors.
 export const CONDUIT = {
   hold: 7.5, // seconds the line lasts from an anchor on, in place of TRAIL.life
-  power: [1, 1.5, 2], // points multiplier for a circuit closed by the trail alone, by one conduit, by two through the star
-  strike: 2, // what a Living Circuit takes off ECLIPSE; a plain loop takes 1
+  power: [1, 1.5, 2], // points multiplier for a circuit closed by the trail alone, by one conduit, by two of them
   reach: 3.8, // how near KILO has to be to a closing edge before the catch is previewed
 };
 
@@ -53,11 +52,19 @@ export const REWARD = {
 export const RELAY = {
   orbit: 5.5,
   radius: 0.95,
-  cells: 5, // captured enemies it takes to restore one
+  cells: 4, // captured enemies it takes to restore one
   pulse: 7,
   stun: 1.5,
+  recharge: 6, // seconds between two answers of one relay
   angles: [-Math.PI / 2, Math.PI / 6, (5 * Math.PI) / 6],
-  names: ['ORBIT', 'FLAME', 'TIDE'],
+  names: ['SOLAR', 'GRAVITY', 'TEMPEST'],
+};
+
+// What a relay does where KILO ties his line to its conduit. None of them catches anything: they set up the loop.
+export const POWER = {
+  solar: { reach: 3.4, force: 4.5, stun: 1.6 }, // a pulse throws machines clear of the crossing and leaves them dazed
+  gravity: { ahead: 2.6, reach: 4.4, pull: 3, orbit: 1.5, turn: 1.6, time: 3.2 }, // a well opens ahead of KILO; what it draws in circles there, harmless: fly round it
+  tempest: { reach: 4.6, slow: 0.4, time: 3.5 }, // everything in the storm runs at this share of its speed
 };
 
 export const FOES = {
@@ -75,6 +82,7 @@ export const SPAWN = { warp: 0.75, clearance: 3.6, doze: 4 }; // the first swarm
 export const DIRECTOR = {
   threat: [6.5, 8, 9.5, 11, 9.5], clock: [1.2, 1, 0.9, 0.8, 0.9], swarm: [3, 4, 4, 5, 4], distance: 5.4,
   caps: { stinger: [0, 1, 2, 2, 2], sever: [0, 0, 1, 1, 1], wisp: [0, 0, 0, 2, 2], mine: [0, 0, 1, 1, 1] },
+  perRelay: 0.8, // every live relay draws more of them: a stronger network has more to catch and more to dodge
   ignited: { threat: 14, clock: 0.45 },
 };
 
@@ -92,14 +100,17 @@ export const MINE = { arm: 1.3, life: 15 };
 
 export const ECLIPSE = {
   arrive: 47,
-  earliest: 38, // with all three relays back it is drawn out early, and there is more time to break it
+  earliest: 37, // with all three relays back it is drawn out early, and there is more time to break it
   descend: 1.5,
   health: 7, // each live relay takes one as it lands
+  loop: [2, 3], // what one loop round its open core tears off: drawn alone, or closed through the network
+  slip: 0.75, // after a loop it breaks away this soon, so every layer takes a window of its own
+  short: 3.5, // seconds an arc stays dark where a strike has hit it
   radius: 1.35, // solid: KILO slides round it and is hurt only by its strikes
   perch: 4, // it lands between two conduits, clear of the star: a sweep across both of them goes round it
   perches: [-Math.PI / 6, (-5 * Math.PI) / 6],
   glide: 1.1,
-  telegraph: 1.35,
+  telegraph: 1.3,
   strike: 0.4,
   open: 3.8,
   openPerRelay: 0.3,

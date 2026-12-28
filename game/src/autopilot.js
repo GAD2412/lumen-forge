@@ -1,11 +1,12 @@
 // A pilot that plays by the same rules as a person: it only holds arrow directions. Tests use it to look for exploits
 // and unfair moments, and the ?shot= scenes use it so every screenshot is a real run.
 // It imagines flying each circle worth drawing, counts who would be inside and who would be in the way, and flies the best.
-import { ARENA_RADIUS, CONDUIT, ECLIPSE, FOES, PLAYER, RELAY, SPAWN, STINGER, WISP } from './forge_rules.js';
+import { ARENA_RADIUS, CONDUIT, ECLIPSE, FOES, PLAYER, POWER, RELAY, SPAWN, STINGER, WISP } from './forge_rules.js';
 import { mineArmed } from './foe_minds.js';
-import { crossSegments, insidePolygon } from './loop_geometry.js';
+import { insidePolygon } from './loop_geometry.js';
+import { crossNetwork, route } from './circuit_network.js';
 
-const TAU = Math.PI * 2, STAR = { x: 0, z: 0 };
+const TAU = Math.PI * 2;
 
 export const SKILL = {
   // `conduits`: whether it plans to close on live conduits or only happens to.
@@ -58,6 +59,7 @@ export class Autopilot {
     for (const r of world.relays) if (!r.live) { spots.push({ x: r.x, z: r.z }); spots.push({ x: r.x * 0.8, z: r.z * 0.8 }); }
     if (world.guardian) spots.push({ x: world.guardian.x, z: world.guardian.z });
     spots.push({ x: 0, z: 0 });
+    if (this.skill.conduits) for (const w of world.fields) if (w.kind === 'gravity') spots.push({ x: w.x, z: w.z }); // it knows what a well is for
     let best = null;
     const consider = (plan) => {
       if (Math.hypot(plan.x, plan.z) + plan.radius > ARENA_RADIUS - 0.75) return;
@@ -77,17 +79,17 @@ export class Autopilot {
     const k = { x: world.kilo.x, z: world.kilo.z };
     const g = world.guardian;
     let turned = plan.turned, angle = Math.atan2(k.z - plan.z, k.x - plan.x), t = 0, risk = 0, early = -Infinity;
-    const wires = this.skill.conduits && world.options.conduits ? world.relays.filter((r) => r.live) : [], path = [], ties = world.anchors.map((a) => ({ ...a, at: -1 }));
+    const wires = this.skill.conduits ? world.conduits : [], path = [], ties = world.anchors.map((a) => ({ ...a, at: -1 }));
     while (turned < TAU * 1.02 && t < 3.9) {
       const h = heading(k, plan);
       const from = { x: k.x, z: k.z };
       k.x += h.x * PLAYER.speed * dt; k.z += h.z * PLAYER.speed * dt;
       t += dt;
       path.push({ x: k.x, z: k.z });
-      for (const r of wires) {
-        if (!crossSegments(from, k, STAR, r)) continue;
-        for (const tie of ties) early = Math.max(early, (this.region(world, tie, path, k, r, t) - risk * this.skill.fear) / (t + 0.4));
-        ties.push({ relay: r.index, x: k.x, z: k.z, at: path.length - 1 });
+      const hit = wires.length > 0 && crossNetwork(wires, from, k);
+      if (hit) {
+        for (const tie of ties) early = Math.max(early, (this.region(world, tie, path, hit, t) - risk * this.skill.fear) / (t + 0.4));
+        ties.push({ conduit: hit.conduit, along: hit.s, x: k.x, z: k.z, at: path.length - 1 });
       }
       const a = Math.atan2(k.z - plan.z, k.x - plan.x);
       if (Math.hypot(k.x - plan.x, k.z - plan.z) < plan.radius * 1.4) turned = Math.max(0, turned + wrap(a - angle) * plan.spin);
@@ -108,25 +110,25 @@ export class Autopilot {
     return Math.max(early, (this.gain(world, plan, t) - risk * this.skill.fear) / (t + 0.4));
   }
 
-  /** What closing on `relay`'s conduit from the anchor `tie` would be worth, `t` seconds from now. */
-  region(world, tie, path, k, relay, t) {
+  /** What closing at `hit` on a conduit from the anchor `tie` would be worth, `t` seconds from now. */
+  region(world, tie, path, hit, t) {
     const poly = [{ x: tie.x, z: tie.z }], goals = this.skill.goals, g = world.guardian;
     if (tie.at < 0) for (let i = 0; i < world.trail.length; i += 3) if (world.trail[i].s > tie.s) poly.push(world.trail[i]);
     for (let i = Math.max(0, tie.at); i < path.length; i += 1) poly.push(path[i]);
-    if (tie.relay !== relay.index) poly.push(STAR);
+    poly.push(...route(hit, { conduit: tie.conduit, s: tie.along }));
     let caught = 0, base = 0;
     for (const f of world.foes) {
-      const glide = Math.min(t, 1.2) * 0.7;
-      if (!insidePolygon(poly, f.x + f.vx * glide, f.z + f.vz * glide)) continue;
+      const p = drift(world, f, t);
+      if (!insidePolygon(poly, p.x, p.z)) continue;
       if (f.kind === 'mine') return 0;
       if (f.kind === 'wisp' && !openAt(f, t)) continue;
       caught += 1; base += FOES[f.kind].score;
     }
-    const { options } = world, power = options.power ? CONDUIT.power[tie.relay === relay.index ? 1 : 2] : 1;
+    const { options } = world, power = options.power ? CONDUIT.power[tie.conduit === hit.conduit ? 1 : 2] : 1;
     let gain = base * power * (1 + 0.12 * Math.min(5, Math.max(0, caught - 1))) * Math.sqrt(world.chain);
     const dormant = caught > 0 && options.feed ? world.relays.find((r) => !r.live) : null;
     if (dormant) gain += goals * 380 * Math.min(caught, RELAY.cells - dormant.cells);
-    if (g && g.state === 'open' && t < openLeft(world, g) && insidePolygon(poly, g.x, g.z)) gain += goals * 1300 * CONDUIT.strike;
+    if (g && g.state === 'open' && t < openLeft(world, g) && insidePolygon(poly, g.x, g.z)) gain += goals * 1300 * 1.5;
     if (world.ignitable && insidePolygon(poly, 0, 0)) gain += 5000;
     return gain;
   }
@@ -136,8 +138,7 @@ export class Autopilot {
     const reach = plan.radius - 0.2, goals = this.skill.goals, g = world.guardian;
     let caught = 0, base = 0;
     for (const f of world.foes) {
-      const glide = Math.min(t, 1.2) * 0.7;
-      const d = Math.hypot(f.x + f.vx * glide - plan.x, f.z + f.vz * glide - plan.z);
+      const p = drift(world, f, t), d = Math.hypot(p.x - plan.x, p.z - plan.z);
       if (f.kind === 'mine') { if (d < plan.radius + 0.7) return 0; continue; }
       if (d > reach || (f.kind === 'wisp' && !openAt(f, t))) continue;
       caught += 1; base += FOES[f.kind].score;
@@ -176,6 +177,20 @@ function heading(k, p) {
   const pull = Math.max(-1.4, Math.min(2.2, ((d - p.radius) / p.radius) * 2.2));
   const x = -nz * p.spin - nx * pull, z = nx * p.spin - nz * pull, m = Math.hypot(x, z) || 1;
   return { x: x / m, z: z / m };
+}
+
+/** Where a machine will be `t` seconds from now, with the wells and storms at work on it. */
+function drift(world, f, t) {
+  let glide = Math.min(t, 1.2) * 0.7, x = f.x, z = f.z;
+  for (const w of world.fields) if (w.kind === 'tempest' && Math.hypot(w.x - x, w.z - z) < POWER.tempest.reach) glide *= POWER.tempest.slow;
+  x += f.vx * glide; z += f.vz * glide;
+  for (const w of world.fields) {
+    const dx = w.x - x, dz = w.z - z, d = Math.hypot(dx, dz);
+    if (w.kind !== 'gravity' || d > POWER.gravity.reach || d < POWER.gravity.orbit) continue;
+    const k = Math.min(d - POWER.gravity.orbit, POWER.gravity.pull * 0.7 * Math.min(t, w.until - world.time)) / d;
+    x += dx * k; z += dz * k;
+  }
+  return { x, z };
 }
 
 const openLeft = (world, g) => ECLIPSE.open + ECLIPSE.openPerRelay * world.relaysLive - g.clock;

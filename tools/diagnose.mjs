@@ -9,8 +9,8 @@ import { resolve } from 'node:path';
 
 const pct = (list, p) => (list.length ? [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(p * list.length))] : NaN);
 const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0);
-// Two mindless styles, to look for exploits: circling the star across every conduit, and circling the rim.
-const orbit = (radius) => ({ decide: ({ kilo }) => { const d = Math.hypot(kilo.x, kilo.z) || 1, x = kilo.x / d, z = kilo.z / d, pull = (radius - d) * 0.8, a = Math.round(Math.atan2(x + z * pull, -z + x * pull) / (Math.PI / 4)) * (Math.PI / 4); return { x: Math.round(Math.cos(a)), z: Math.round(Math.sin(a)) }; } });
+// Mindless styles, to look for exploits: circling the star across every spoke, circling the rim, and weaving over the arcs.
+const orbit = (radius, weave = 0) => ({ decide: ({ kilo, time }) => { const d = Math.hypot(kilo.x, kilo.z) || 1, x = kilo.x / d, z = kilo.z / d, pull = (radius + (Math.sin(time * 4) > 0 ? weave : -weave) - d) * 0.8, a = Math.round(Math.atan2(x + z * pull, -z + x * pull) / (Math.PI / 4)) * (Math.PI / 4); return { x: Math.round(Math.cos(a)), z: Math.round(Math.sin(a)) }; } });
 const num = (v, d = 1) => (Number.isFinite(v) ? +v.toFixed(d) : '-');
 
 async function watch({ root, skill, seeds, options }) {
@@ -19,8 +19,9 @@ async function watch({ root, skill, seeds, options }) {
   for (const [k, v] of Object.entries(JSON.parse(process.env.TUNE ?? '{}'))) Object.assign(rules[k], v); // try other numbers: TUNE='{"RELAY":{"cells":4}}'
   const { STEP, TRAIL, SPAWN } = rules, rows = [];
   for (const seed of seeds) {
-    const w = new ForgeWorld(seed, options), pilot = skill === 'hub' ? orbit(3.6) : skill === 'rim' ? orbit(7.6) : new Autopilot(SKILL[skill], (seed - 1) * 97 + 11);
-    const r = { seed, gaps: [], fails: { small: 0, expired: 0, severed: 0, empty: 0, mine: 0, shield: 0, conduitExpired: 0 }, good: 0, wire: 0, wireCatch: 0, harm: [], relayAt: [], windows: 0, bossHits: 0, timeline: [], anchors: 0, sizes: [], wireStreak: 0, crossings: 0 };
+    const w = new ForgeWorld(seed, options), pilot = skill === 'hub' ? orbit(3.6) : skill === 'rim' ? orbit(7.6) : skill === 'weave' ? orbit(5.5, 1.5) : new Autopilot(SKILL[skill], (seed - 1) * 97 + 11);
+    const r = { seed, gaps: [], fails: { small: 0, expired: 0, severed: 0, empty: 0, mine: 0, shield: 0, conduitExpired: 0 }, good: 0, wire: 0, wireCatch: 0, harm: [], relayAt: [], windows: 0, bossHits: 0, timeline: [], anchors: 0, sizes: [], wireStreak: 0, crossings: 0, answers: [] };
+    if (skill === 'hub' || skill === 'weave') w.relays.forEach((relay) => { relay.live = true; }); // the whole network from the first second, or there is nothing to exploit
     let path = [], anchor = null, last = 0, streak = 0, cutS = -1, s = 0, mark = 10; const seenFor = new Map();
     while (!w.over) {
       const d = pilot.decide(w, STEP), from = { x: w.kilo.x, z: w.kilo.z };
@@ -52,11 +53,14 @@ async function watch({ root, skill, seeds, options }) {
           if (worth) { r.good += 1; r.gaps.push(w.time - last); last = w.time; r.sizes.push(e.caught.length); if (e.viaWire || e.via?.length) { r.wire += 1; r.wireCatch += e.caught.length; streak += 1; r.wireStreak = Math.max(r.wireStreak, streak); } else streak = 0; }
           else if (events.some((o) => o.type === 'deflect')) r.fails.shield += 1; else r.fails.empty += 1;
           path = []; anchor = e.viaWire || e.via?.length ? { ...to, t: w.time, relay: anchor?.relay } : null; cutS = -1;
-        } else if (e.type === 'spoiled') { r.fails.mine += 1; path = []; }
+          for (const a of r.answers) if (w.time - a.t < 3.5) { a.caught += e.caught.length; a.best = Math.max(a.best, e.caught.length); }
+        } else if (e.type === 'answer') r.answers.push({ relay: e.relay, t: w.time, caught: 0, best: 0, hits: 0 });
+        else if (e.type === 'spoiled') { r.fails.mine += 1; path = []; }
         else if (e.type === 'sever') cutS = s; else if (e.type === 'relay') { r.relayAt.push(w.time); last = w.time; }
         else if (e.type === 'exposed') r.windows += 1; else if (e.type === 'guardianHit' && w.time > (r.bossAt ?? 99)) r.bossHits += 1;
         else if (e.type === 'guardian') r.bossAt = w.time; else if (e.type === 'guardianDown') r.bossDown = w.time; else if (e.type === 'ignite') r.ignite = w.time;
         else if (e.type === 'hurt') {
+          for (const a of r.answers) if (w.time - a.t < 3.5 && a.relay >= 0) a.hits += 1;
           const near = w.foes.filter((f) => f.kind !== 'mine' && f.age > SPAWN.warp && Math.hypot(f.x - to.x, f.z - to.z) < 2.2).length;
           const source = e.by === 'eclipse' ? `eclipse ${w.guardian?.state === 'strike' ? w.guardian.attack : 'body'}` : e.by;
           const foe = w.foes.concat(w.guardian ?? []).filter((f) => f.kind === e.by).sort((a, b) => Math.hypot(a.x - to.x, a.z - to.z) - Math.hypot(b.x - to.x, b.z - to.z))[0];
@@ -85,6 +89,7 @@ export function digest(rows) {
     'KILO drove into it': `${num((100 * all((r) => r.harm).filter((h) => h.charged).length) / Math.max(1, all((r) => r.harm).length), 0)}%`,
     'relay 1/2/3 at': [0, 1, 2].map(relay).join(' / '), 'runs with 1/2/3': [1, 2, 3].map((n) => `${num((100 * rows.filter((r) => r.relayAt.length >= n).length) / rows.length, 0)}%`).join(' / '),
     conduitCircuits: `${num(sum((r) => r.wire) / rows.length)} a run, ${num((100 * sum((r) => r.wire)) / Math.max(1, good), 0)}% of circuits`, 'mean catch own/conduit': `${num((sum((r) => r.sizes.reduce((a, b) => a + b, 0)) - sum((r) => r.wireCatch)) / Math.max(1, good - sum((r) => r.wire)), 2)} / ${num(sum((r) => r.wireCatch) / Math.max(1, sum((r) => r.wire)), 2)}`,
+    answers: [0, 1, 2].map((k) => { const l = all((r) => r.answers).filter((a) => a.relay === k); return `${num(l.length / rows.length)}x ${num(mean(l.map((a) => a.caught)), 2)}c ${num(mean(l.map((a) => a.best)), 2)}b ${num(mean(l.map((a) => a.hits)), 2)}h`; }).join(' / '),
     'arrive/broken/ignited': ['bossAt', 'bossDown', 'ignite'].map((k) => { const t = rows.map((r) => r[k]).filter(Boolean).sort((a, b) => a - b); return t.length ? num(t[t.length >> 1]) : '-'; }).join(' / '),
     'boss windows/hits': `${num(mean(rows.filter((r) => r.bossAt).map((r) => r.windows)))} / ${num(mean(rows.filter((r) => r.bossAt).map((r) => r.bossHits)))}`, bossDown: `${num((100 * rows.filter((r) => r.bossDown).length) / rows.length, 0)}%`, ignite: `${num((100 * rows.filter((r) => r.ignited).length) / rows.length, 0)}%`,
     'score at 10..60': [0, 1, 2, 3, 4, 5].map((i) => num(pct(rows.map((r) => r.timeline[i]).filter((v) => v !== undefined), 0.5), 0)).join(' '),

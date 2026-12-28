@@ -1,5 +1,5 @@
 // What each enemy wants, and how it warns before it acts. Movement only: damage and capture live in forge_world.js.
-import { ARENA_RADIUS, ECLIPSE, FOES, MINE, RELAY, RUN_SECONDS, SCARAB, SEVER, SPAWN, STINGER, TRAIL, WISP, YIELD } from './forge_rules.js';
+import { ARENA_RADIUS, ECLIPSE, FOES, MINE, POWER, RELAY, RUN_SECONDS, SCARAB, SEVER, SPAWN, STINGER, TRAIL, WISP, YIELD } from './forge_rules.js';
 import { crossSegments, distanceToSegment } from './loop_geometry.js';
 
 const TAU = Math.PI * 2;
@@ -81,6 +81,7 @@ export function moveSwarms(world, dt) {
     const pace = 1.0 + 0.9 * (world.time / 60);
     const dx = swarm.tx - swarm.x, dz = swarm.tz - swarm.z, d = Math.hypot(dx, dz);
     if (d > 0.1) { swarm.x += (dx / d) * Math.min(d, pace * dt); swarm.z += (dz / d) * Math.min(d, pace * dt); }
+    for (const f of world.fields) if (f.kind === 'gravity') drawIn(world, swarm, f, dt); // the formation goes with its machines
   }
 }
 
@@ -167,6 +168,7 @@ export function moveFoe(world, foe, dt) {
   foe.age += dt;
   if (foe.kind === 'mine') { foe.vx = 0; foe.vz = 0; return; }
   if (foe.age < SPAWN.warp) return;
+  for (const f of world.fields) if (f.kind === 'tempest' && Math.hypot(f.x - foe.x, f.z - foe.z) < POWER.tempest.reach) dt *= POWER.tempest.slow;
   if (foe.stun > 0) {
     foe.stun -= dt;
     const k = Math.exp(-3.2 * dt);
@@ -177,8 +179,23 @@ export function moveFoe(world, foe, dt) {
   }
   const from = { x: foe.x, z: foe.z };
   foe.x += foe.vx * dt; foe.z += foe.vz * dt;
+  for (const f of world.fields) if (f.kind === 'gravity') drawIn(world, foe, f, dt);
   keepOnFloor(world, foe, dt);
   if (foe.kind === 'scarab' && foe.stun <= 0) fence(world, foe, from);
+}
+
+/** GRAVITY draws a body toward the well, more gently from far off, and then carries it round and round. */
+function drawIn(world, body, { x, z }, dt) {
+  const dx = x - body.x, dz = z - body.z, d = Math.hypot(dx, dz) || 1, { reach, pull, orbit, turn } = POWER.gravity;
+  if (d > reach) return;
+  const step = Math.max(-1, Math.min(1, (d - orbit) * 4)) * pull * (1 - 0.5 * (d / reach)) * dt;
+  body.x += (dx / d) * step; body.z += (dz / d) * step;
+  if (!body.kind || d > orbit + 0.35) return;
+  body.stun = Math.max(body.stun, 0.12); body.vx = (-dz / d) * turn; body.vz = (dx / d) * turn;
+  for (const o of world.foes) { // spaced round the ring, so they can be counted
+    const gx = body.x - o.x, gz = body.z - o.z, gap = Math.hypot(gx, gz);
+    if (o !== body && gap > 0.001 && gap < SCARAB.gap) { const k = ((SCARAB.gap - gap) * 2.5 * dt) / gap; body.x += gx * k; body.z += gz * k; }
+  }
 }
 
 /** The drawn line is a fence to a scarab: it stops at it and turns back. */
@@ -213,15 +230,17 @@ export const perchPoint = (i) => ({ x: Math.cos(ECLIPSE.perches[i]) * ECLIPSE.pe
 /** The guardian: telegraph, strike, then stand open long enough to be circled, then glide to its other perch. */
 export function moveGuardian(world, dt) {
   const g = world.guardian;
-  g.clock += dt; g.age += dt; g.recoil = Math.max(0, g.recoil - dt);
+  g.age += dt; g.recoil = Math.max(0, g.recoil - dt); g.stall = Math.max(0, g.stall - dt);
+  g.clock += g.stall > 0 ? dt * POWER.tempest.slow : dt;
+  if (g.slip > 0) { g.slip -= dt; if (g.slip <= 0 && g.state === 'open') { moveOn(g); return; } }
   if (g.state === 'arrive' && g.clock > ECLIPSE.descend) {
-    // It lands on the network KILO has rebuilt: every live relay strikes it, and all three together knock its core open.
-    if (world.relaysLive === 3) expose(world, g, true); else startAttack(world, g);
-    if (world.relaysLive > 0) world.hurtGuardian(world.relaysLive, true);
+    // It lands on the network KILO has rebuilt: every live relay strikes it, and that knocks its core open.
+    if (world.relaysLive > 0) openGuardian(world, g, 'network'); else startAttack(world, g);
+    if (world.relaysLive > 0) world.hurtGuardian(world.relaysLive, 'network');
   }
-  else if (g.state === 'charge' && g.clock > ECLIPSE.telegraph) { setState(g, 'strike'); world.emit('strike', { attack: g.attack, x: g.x, z: g.z }); }
-  else if (g.state === 'strike' && g.clock > ECLIPSE.strike) expose(world, g);
-  else if (g.state === 'open' && g.clock > ECLIPSE.open + ECLIPSE.openPerRelay * world.relaysLive) { g.perch = 1 - g.perch; g.from = { x: g.x, z: g.z }; setState(g, 'glide'); }
+  else if (g.state === 'charge' && g.clock > ECLIPSE.telegraph) { setState(g, 'strike'); world.emit('strike', { attack: g.attack, x: g.x, z: g.z }); world.shortArcs((x, z) => inStrike(g, x, z, 0.5)); }
+  else if (g.state === 'strike' && g.clock > ECLIPSE.strike) openGuardian(world, g, 'spent');
+  else if (g.state === 'open' && g.clock > ECLIPSE.open + ECLIPSE.openPerRelay * world.relaysLive) moveOn(g);
   else if (g.state === 'glide') {
     const t = Math.min(1, g.clock / ECLIPSE.glide), k = t * t * (3 - 2 * t), to = perchPoint(g.perch);
     g.x = g.from.x + (to.x - g.from.x) * k; g.z = g.from.z + (to.z - g.from.z) * k;
@@ -229,7 +248,10 @@ export function moveGuardian(world, dt) {
   }
 }
 
-function expose(world, g, landing = false) { setState(g, 'open'); world.emit('exposed', { x: g.x, z: g.z, landing }); }
+function moveOn(g) { g.perch = 1 - g.perch; g.from = { x: g.x, z: g.z }; g.slip = 0; setState(g, 'glide'); }
+
+/** `by`: 'spent' after its own strike, 'network' when three live relays catch it landing, or 'gravity'. */
+export function openGuardian(world, g, by) { g.slip = 0; g.marks = []; setState(g, 'open'); world.emit('exposed', { x: g.x, z: g.z, by }); }
 
 function startAttack(world, g) {
   setState(g, 'charge');

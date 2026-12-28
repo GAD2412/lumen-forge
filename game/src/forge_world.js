@@ -1,14 +1,15 @@
 // The whole 60-second game as pure rules: no rendering, no DOM, no clock of its own. Same seed + same input = same run.
-import { ARENA_RADIUS, CHAIN, CONDUIT, DIRECTOR, ECLIPSE, FOES, GROUP_BONUS, MINE, PHASES, PLAYER, RELAY, REWARD, RUN_SECONDS, SPAWN, TRAIL } from './forge_rules.js';
-import { closeLoop, crossSegments, encloses, findTrailCrossing, nearestOnSegment, polygonArea } from './loop_geometry.js';
-import { inStrike, keepOnFloor, makeFoe, mineArmed, moveFoe, moveGuardian, moveSwarms, perchPoint } from './foe_minds.js';
+import { ARENA_RADIUS, CHAIN, CONDUIT, DIRECTOR, ECLIPSE, FOES, GROUP_BONUS, MINE, PHASES, PLAYER, POWER, RELAY, REWARD, RUN_SECONDS, SPAWN, TRAIL } from './forge_rules.js';
+import { closeLoop, crossSegments, encloses, findTrailCrossing, polygonArea } from './loop_geometry.js';
+import { CONDUITS, crossNetwork, nearestOnConduit, ownerOf, route, standing } from './circuit_network.js';
+import { inStrike, keepOnFloor, makeFoe, mineArmed, moveFoe, moveGuardian, moveSwarms, openGuardian, perchPoint } from './foe_minds.js';
 
 const STAR = { x: 0, z: 0 };
 
 export class ForgeWorld {
   constructor(seed = 1, options = {}) {
     // Each part of the Living Circuit can be switched off, to measure what it is worth.
-    this.options = { conduits: true, hold: true, power: true, feed: true, ...options };
+    this.options = { conduits: true, arcs: true, relays: [0, 1, 2], hold: true, power: true, feed: true, ...options };
     this.reset(seed);
   }
 
@@ -26,7 +27,9 @@ export class ForgeWorld {
     this.anchors = []; // where the trail crosses live conduits, oldest first
     this.foes = [];
     this.swarms = [];
-    this.relays = RELAY.angles.map((a, i) => ({ index: i, x: Math.cos(a) * RELAY.orbit, z: Math.sin(a) * RELAY.orbit, cells: 0, live: false, liveAt: 0 }));
+    this.relays = RELAY.angles.map((a, i) => ({ index: i, x: Math.cos(a) * RELAY.orbit, z: Math.sin(a) * RELAY.orbit, cells: 0, live: false, liveAt: 0, readyAt: 0 }));
+    this.shorted = [0, 0, 0]; // until when each arc is dark
+    this.fields = []; // GRAVITY wells and TEMPEST storms still at work
     this.guardian = null;
     this.guardianDown = false;
     this.ignited = false;
@@ -64,6 +67,7 @@ export class ForgeWorld {
     this.advancePhase();
     this.moveKilo(dt, ix, iz);
     this.direct(dt);
+    this.fields = this.fields.filter((f) => this.time < f.until);
     moveSwarms(this, dt);
     for (const foe of this.foes) moveFoe(this, foe, dt);
     this.foes = this.foes.filter((f) => !f.gone && !(f.kind === 'mine' && f.age > MINE.life));
@@ -158,40 +162,72 @@ export class ForgeWorld {
     }
   }
 
-  /** The region a crossing at `hit` on `relay`'s conduit closes with an earlier anchor: along the line, then the conduits. */
-  conduitRegion(anchor, hit, relay) {
+  get conduits() { return this.options.conduits ? standing(this.relays, this.shorted.map((t) => this.options.arcs && this.time >= t)) : []; }
+
+  /** The region a crossing at `hit` closes with an earlier anchor: along the line, then back through the network. */
+  conduitRegion(anchor, hit) {
     const poly = [{ x: anchor.x, z: anchor.z }];
     for (const p of this.trail) if (p.s > anchor.s) poly.push({ x: p.x, z: p.z });
-    poly.push({ x: hit.x, z: hit.z });
-    if (anchor.relay !== relay) poly.push({ ...STAR });
+    poly.push({ x: hit.x, z: hit.z }, ...route({ conduit: hit.conduit, s: hit.s }, { conduit: anchor.conduit, s: anchor.along }));
     return poly;
   }
 
   /** The anchor that catches the most from here, as {poly, via, count}; the newest wins a tie. */
-  bestRegion(hit, relay) {
+  bestRegion(hit) {
     let best = null;
     for (const anchor of this.anchors) {
-      const poly = this.conduitRegion(anchor, hit, relay);
+      const poly = this.conduitRegion(anchor, hit);
       if (polygonArea(poly) < TRAIL.minArea) continue;
-      const count = this.worth(poly);
-      if (count > 0 && (best === null || count >= best.count)) best = { poly, count, via: anchor.relay === relay ? [relay] : [anchor.relay, relay] };
+      const count = this.worth(poly), a = anchor.conduit.id, b = hit.conduit.id;
+      if (count > 0 && (best === null || count >= best.count)) best = { poly, count, via: a === b ? [a] : [a, b] };
     }
     return best;
   }
 
   crossConduits(from, to) {
-    if (!this.options.conduits) return;
-    for (const relay of this.relays) {
-      const hit = relay.live && crossSegments(from, to, STAR, relay);
-      if (!hit) continue;
-      const region = this.bestRegion(hit, relay.index);
-      if (region && this.completeCircuit(region.poly, hit, region.via)) this.restartTrail(hit.x, hit.z);
-      const last = this.anchors[this.anchors.length - 1];
-      if (last && last.relay === relay.index && this.headS - last.s < 2) this.anchors.pop(); // weaving over one conduit is one crossing
-      this.anchors.push({ relay: relay.index, x: hit.x, z: hit.z, s: this.headS, born: this.time });
-      this.emit('anchor', { x: hit.x, z: hit.z, relay: relay.index });
-      return;
-    }
+    const hit = crossNetwork(this.conduits, from, to);
+    if (!hit) return;
+    const region = this.bestRegion(hit), { conduit } = hit;
+    if (region && this.completeCircuit(region.poly, hit, region.via)) this.restartTrail(hit.x, hit.z);
+    const last = this.anchors[this.anchors.length - 1];
+    if (last && last.conduit === conduit && this.headS - last.s < 2) this.anchors.pop(); // weaving over one conduit is one crossing
+    const relay = this.relays[ownerOf(conduit, hit.s)];
+    this.anchors.push({ conduit, along: hit.s, relay: relay.index, x: hit.x, z: hit.z, s: this.headS, born: this.time });
+    this.emit('anchor', { x: hit.x, z: hit.z, relay: relay.index });
+    if (this.time >= relay.readyAt) this.answer(relay, hit);
+  }
+
+  /** A relay answers KILO's crossing, then needs time to charge again. */
+  answer(relay, hit) {
+    relay.readyAt = this.time + RELAY.recharge;
+    const kind = ['solar', 'gravity', 'tempest'][relay.index], power = POWER[kind], at = kind === 'gravity' ? this.wellAhead(hit) : { x: hit.x, z: hit.z };
+    this.emit('answer', { relay: relay.index, kind, ...at, from: { x: hit.x, z: hit.z } });
+    if (!this.options.relays.includes(relay.index)) return;
+    if (this.guardian) this.answerGuardian(kind);
+    if (kind === 'solar') this.shove(at.x, at.z, power.reach, power.force, power.stun);
+    else this.fields.push({ kind, ...at, until: this.time + power.time });
+  }
+
+  /** The relays fight ECLIPSE in their own way, but only a loop can finish it. */
+  answerGuardian(kind) {
+    const g = this.guardian;
+    if (g.state === 'arrive') return;
+    if (kind === 'solar' && g.health > 1) this.hurtGuardian(1, 'solar'); // burns a plate off
+    if (kind === 'gravity' && g.state !== 'open') openGuardian(this, g, 'gravity'); // drags it down, and its core lies open
+    if (kind === 'tempest') { g.stall = POWER.tempest.time; this.emit('stall', { x: g.x, z: g.z }); } // its clock crawls: a late strike, or a long window
+  }
+
+  /** A strike that hits an arc shorts it for a while. */
+  shortArcs(hits) {
+    for (const c of CONDUITS.slice(3)) if (c.ends.every((e) => this.relays[e].live) && c.points.some((p) => hits(p.x, p.z))) { this.shorted[c.id - 3] = this.time + ECLIPSE.short; this.emit('shorted', { conduit: c.id }); }
+  }
+
+  /** GRAVITY opens where KILO is heading, but always on open floor, with room to fly round it. */
+  wellAhead({ x, z }) {
+    const { vx, vz } = this.kilo, v = Math.hypot(vx, vz) || 1, p = { x: x + (vx / v) * POWER.gravity.ahead, z: z + (vz / v) * POWER.gravity.ahead };
+    for (const r of this.relays) { const dx = p.x - r.x, dz = p.z - r.z, d = Math.hypot(dx, dz) || 1; if (d < 2.6) { p.x = r.x + (dx / d) * 2.6; p.z = r.z + (dz / d) * 2.6; } }
+    const d = Math.hypot(p.x, p.z), room = ARENA_RADIUS - 2.3;
+    return d > room ? { x: (p.x * room) / d, z: (p.z * room) / d } : p;
   }
 
   severTrail(index, foe) {
@@ -212,12 +248,11 @@ export class ForgeWorld {
       const d = Math.hypot(trail[i].x - k.x, trail[i].z - k.z);
       if (d < CONDUIT.reach) spots.push({ d, x: trail[i].x, z: trail[i].z, via: [], poly: () => [...trail.slice(i), k] });
     }
-    if (this.options.conduits && this.anchors.length > 0) for (const r of this.relays) {
-      if (!r.live) continue;
-      const p = nearestOnSegment(k.x, k.z, STAR, { x: r.x * 0.8, z: r.z * 0.8 }), d = Math.hypot(p.x - k.x, p.z - k.z);
-      if (d > CONDUIT.reach || d < 0.05) continue;
-      const region = this.bestRegion(p, r.index);
-      if (region) spots.push({ d, ...p, via: region.via, poly: () => region.poly });
+    if (this.anchors.length > 0) for (const conduit of this.conduits) {
+      const p = nearestOnConduit(conduit, k.x, k.z);
+      if (!p || p.d > CONDUIT.reach || p.d < 0.05) continue;
+      const region = this.bestRegion(p);
+      if (region) spots.push({ d: p.d, x: p.x, z: p.z, via: region.via, poly: () => region.poly });
     }
     let best = null;
     for (const s of spots) {
@@ -284,7 +319,7 @@ export class ForgeWorld {
     });
     this.extendChain();
     if (relay) this.chargeRelay(relay, caught.length);
-    if (guardianHit) this.hurtGuardian((living ? CONDUIT.strike : 1) + (caught.length >= 3 ? 1 : 0));
+    if (guardianHit) this.hurtGuardian(ECLIPSE.loop[living ? 1 : 0], 'loop');
     if (igniting) this.igniteStar();
     return true;
   }
@@ -336,7 +371,7 @@ export class ForgeWorld {
     this.kilo.integrity = Math.min(PLAYER.integrity, this.kilo.integrity + 1); // a relay mends one segment
     this.shove(relay.x, relay.z, RELAY.pulse, 8, RELAY.stun);
     if (this.relaysLive === 3) this.award('relays', REWARD.allRelays, { x: 0, z: 0, label: 'STAR CORE EXPOSED' });
-    if (this.guardian) this.hurtGuardian(1);
+    if (this.guardian && this.guardian.state !== 'arrive') this.hurtGuardian(1, 'relay');
   }
 
   /** Push every enemy near (x, z) outward and stun it: a stunned enemy is harmless and easy to circle. */
@@ -352,12 +387,13 @@ export class ForgeWorld {
     }
   }
 
-  hurtGuardian(amount, network = false) {
+  /** `by`: 'loop', 'network' as it lands, 'relay' as one comes back, or 'solar'. */
+  hurtGuardian(amount, by) {
     const g = this.guardian;
     g.health = Math.max(0, g.health - amount);
     g.recoil = ECLIPSE.recoil;
-    this.emit('guardianHit', { x: g.x, z: g.z, health: g.health, amount, network });
-    if (g.health > 0) return;
+    this.emit('guardianHit', { x: g.x, z: g.z, health: g.health, amount, by });
+    if (g.health > 0) { if (by === 'loop') g.slip = ECLIPSE.slip; return; }
     this.guardian = null;
     this.guardianDown = true;
     this.emit('guardianDown', { x: g.x, z: g.z });
@@ -429,7 +465,7 @@ export class ForgeWorld {
     this.spawnClock -= dt;
     if (this.spawnClock > 0) return;
     const threat = this.foes.reduce((n, f) => n + FOES[f.kind].threat, 0);
-    const wanted = this.ignited ? DIRECTOR.ignited.threat : DIRECTOR.threat[this.phase];
+    const wanted = this.ignited ? DIRECTOR.ignited.threat : DIRECTOR.threat[this.phase] + DIRECTOR.perRelay * this.relaysLive;
     this.spawnClock = this.ignited ? DIRECTOR.ignited.clock : DIRECTOR.clock[this.phase];
     const count = (kind) => this.foes.reduce((n, f) => n + (f.kind === kind ? 1 : 0), 0);
     const room = (kind) => count(kind) < DIRECTOR.caps[kind][this.phase];
@@ -448,7 +484,7 @@ export class ForgeWorld {
   summonGuardian() {
     const k = this.kilo, spots = ECLIPSE.perches.map((_, i) => perchPoint(i));
     const perch = Math.hypot(spots[0].x - k.x, spots[0].z - k.z) > Math.hypot(spots[1].x - k.x, spots[1].z - k.z) ? 0 : 1, { x, z } = spots[perch];
-    this.guardian = { kind: 'eclipse', x, z, perch, radius: ECLIPSE.radius, health: ECLIPSE.health, state: 'arrive', clock: 0, age: 0, recoil: 0, attacks: 0, attack: 'lance', marks: [] };
+    this.guardian = { kind: 'eclipse', x, z, perch, radius: ECLIPSE.radius, health: ECLIPSE.health, state: 'arrive', clock: 0, age: 0, recoil: 0, stall: 0, slip: 0, attacks: 0, attack: 'lance', marks: [] };
     if (this.phase < 4) { this.phase = 4; this.emit('phase', { index: 4, name: PHASES[4].name }); }
     this.emit('guardian', { x, z });
     this.shove(x, z, 3.4, 7, 1);
