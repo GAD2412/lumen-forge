@@ -93,7 +93,7 @@ export class TitleScene {
     this.star = new HeroStar(m, 2.2); this.root.add(this.star.root);
     this.prize = new LivingStar(0.25, { corona: 8.5, rays: 12, gain: 1.35, haze: 1.1 }); this.root.add(this.prize.root);
     const marks = makeMarkers(); this.bugs = STAGES.title.bugs.map(() => { const b = new ScarabModel(m, marks); this.root.add(b.root); return b; });
-    this.warm = new T.PointLight(0xffa24a, 0, 30, 1.2); this.root.add(this.warm);
+    this.warm = new T.PointLight(0xff6a9a, 0, 30, 1.2); this.root.add(this.warm);
     this.floor = new T.MeshBasicMaterial({ color: new T.Color(0.1, 0.85, 0.5), transparent: true, opacity: 0.5, blending: T.AdditiveBlending, depthWrite: false });
     this.time = 0; this.mode = null; this.heat = 1; this.dust = 0; this.next = 0;
   }

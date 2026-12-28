@@ -51,6 +51,7 @@ function engrave(size, ink) {
 
 const FLOOR_LIGHT = `uniform sampler2D uMask; uniform float uTime; uniform vec3 uLit; uniform float uGold; uniform vec4 uWave; uniform float uCharge; uniform vec3 uTintA; uniform vec3 uTintB; uniform vec3 uTintC; varying vec2 vP;
   const vec2 A = vec2(0.0,-1.0); const vec2 B = vec2(0.8660254,0.5); const vec2 C = vec2(-0.8660254,0.5);
+  // Gold over navy goes brown, so the SOLAR third is gold line on plum.
   float third(vec2 d, vec2 r){ return smoothstep(0.42, 0.58, dot(d, r)); }
   void main(){
     float r = length(vP); vec2 d = vP / max(r, 0.001);
@@ -58,7 +59,7 @@ const FLOOR_LIGHT = `uniform sampler2D uMask; uniform float uTime; uniform vec3 
     vec3 near = vec3(third(d, A), third(d, B), third(d, C));
     vec3 on = near * uLit; float lit = on.x + on.y + on.z; vec3 tint = uTintA * on.x + uTintB * on.y + uTintC * on.z;
     float run = 0.62 + 0.38 * sin(r * 2.4 - uTime * 3.2);
-    vec3 c = tint * line * run * 0.5 + tint * (0.055 + 0.05 * smoothstep(2.0, 8.0, r));
+    vec3 c = tint * line * run * 0.5 + (tint - uTintA * on.x * 0.8 + vec3(0.5,0.1,0.62) * on.x * 0.8) * (0.055 + 0.05 * smoothstep(2.0, 8.0, r));
     c += vec3(0.45,0.6,1.0) * line * (0.012 + 0.012 * uCharge) * (1.0 - lit);
     c += vec3(1.5,0.95,0.4) * line * uGold * run;
     vec3 pools = vec3(length(vP - A * 5.5), length(vP - B * 5.5), length(vP - C * 5.5));

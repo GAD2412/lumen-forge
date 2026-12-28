@@ -52,7 +52,7 @@ export function makeMaterials() {
     obsidian: withRim(physical({ color: 0x1b1430, roughness: 0.34, roughnessMap: castWear, metalness: 0.55, clearcoat: 0.8, clearcoatRoughness: 0.2, envMapIntensity: 1.4 }), 0xf13780, 0.85, 2.4),
     carapace: withRim(physical({ color: 0xe0308a, roughness: 0.36, roughnessMap: castWear, metalness: 0.25, clearcoat: 0.7, clearcoatRoughness: 0.2, envMapIntensity: 1.4 }), 0xff5fa6, 0.95, 2.1),
     crimson: withRim(physical({ color: 0xff5a14, roughness: 0.36, roughnessMap: castWear, metalness: 0.2, clearcoat: 0.8, clearcoatRoughness: 0.18, envMapIntensity: 1.2 }), 0xffb05c, 0.7, 2.4),
-    violetMetal: withRim(physical({ color: 0x6b2a86, roughness: 0.36, roughnessMap: castWear, metalness: 0.6, clearcoat: 0.7, clearcoatRoughness: 0.2, envMapIntensity: 1.3 }), 0xff7ad8, 0.7, 2.4),
+    violetMetal: withRim(physical({ color: 0xc01a34, roughness: 0.36, roughnessMap: castWear, metalness: 0.6, clearcoat: 0.7, clearcoatRoughness: 0.2, envMapIntensity: 1.3 }), 0xff7ad8, 0.7, 2.4),
     hazard: withRim(standard({ color: 0xffb02e, roughness: 0.5, metalness: 0.25 }), 0xffd58a, 0.25, 2.6),
     cyan: light(PALETTE.cyan, 1.7), cyanSoft: light(PALETTE.cyan, 1.05), white: light(0xeafcff, 2.2),
     amber: light(0xffa62e, 1.55), amberDim: light(0xa8641c, 0.7), amberSoft: light(PALETTE.amber, 1.05),

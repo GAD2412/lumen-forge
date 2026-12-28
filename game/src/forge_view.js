@@ -58,7 +58,7 @@ export class ForgeView {
 
   /** The fixed three-quarter view of the whole forge. It leans a little toward KILO, and in when something big happens. */
   gameCamera(dt, kilo = { x: 0, z: 0 }) {
-    const aspect = this.stage.camera.aspect, fit = Math.max(1, 1.52 / aspect), k = 1 - Math.exp(-dt * 3), { pitch, distance, z } = this.lens, dist = (distance - this.push * 1.6) * fit;
+    const aspect = this.stage.camera.aspect, fit = Math.max(1, 1.52 / aspect), k = 1 - Math.exp(-dt * 3), { pitch, distance, z } = this.lens, dist = (distance - this.push * 2.6) * fit;
     this.push = Math.max(0, this.push - dt * 1.5);
     this.look.x += (kilo.x * 0.03 - this.look.x) * k; this.look.z += (z + kilo.z * 0.04 - this.look.z) * k; this.look.y = 0;
     this.eye.set(this.look.x, Math.sin(pitch) * dist, this.look.z + Math.cos(pitch) * dist);

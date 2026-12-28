@@ -8,7 +8,7 @@
 
 KILO, a small star-forging robot, trails a line of plasma. Close the line into a loop and every machine inside is caught. Loop a dark relay together with machines and it comes back to life. Restore all three relays, tear the armour off ECLIPSE, then circle the star to reignite it before the minute is up.
 
-![A loop about to shut on ten scarabs, with two relays live and the third still under its armour](screenshots/2-play.jpg)
+![Eight scarabs caught in one loop, closed for KILO by the gold conduits between two relays](screenshots/2-play.jpg)
 
 ## The network
 
