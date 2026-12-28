@@ -102,13 +102,15 @@ export class TitleScene {
     hero.root.position.set(w * (title ? 0.285 : 0.27), bottom + h * (title ? 0.05 : this.mode === 'won' ? 0.1 : 0.17), z);
     hero.root.rotation.y = title ? -0.42 : -0.3;
     star.root.position.set(w * (title ? 0.62 : 0.72), this.eyeY + (title ? 1.5 : 1.9), z - 9); star.root.scale.setScalar(title ? 1.12 : 1.2); this.warm.position.set(w * 0.5, this.eyeY + 1.5, z - 3);
-    const size = (w * 0.49) / word.width; word.root.scale.setScalar(size); word.root.position.set(-w * 0.432, this.eyeY + h * 0.436 - size * 2.13, z); word.root.rotation.set(0.02, 0.06, 0);
+    // The lettering is sized like the interface, by the shorter fit, so on a wide window it never reaches the tagline.
+    const fit = Math.min(w, h * 1.6), across = (u) => -w / 2 + (u + 0.5) * fit;
+    const size = (fit * 0.49) / word.width; word.root.scale.setScalar(size); word.root.position.set(across(-0.432), this.eyeY + h * 0.436 - size * 2.13, z); word.root.rotation.set(0.02, 0.06, 0);
     if (this.line) { this.root.remove(this.line.mesh); this.line.mesh.geometry.dispose(); this.line.mesh.material.dispose(); this.line = null; }
     if (title) {
       // The thread leaves the raised hand, circles the whole name and closes at the hand again: the game's one idea.
       hero.poseHero(0); hero.root.updateMatrixWorld(true); const H = hero.arms[1].hand.getWorldPosition(new T.Vector3()); this.grip = H;
-      const L = -w * 0.462, R = w * 0.105, top = this.eyeY + h * 0.466, low = word.root.position.y - h * 0.03;
-      this.line = thread([[H.x, H.y + 0.03, H.z + 0.05], [w * 0.108, H.y + h * 0.13, z + 0.1], [w * 0.112, this.eyeY + h * 0.3, z - 0.1], [R - w * 0.05, top - h * 0.02, z - 0.15], [-w * 0.2, top + h * 0.004, z - 0.3], [L + w * 0.05, top - h * 0.01, z - 0.2], [L, top - h * 0.12, z + 0.1], [L + w * 0.004, low + h * 0.1, z + 0.35], [L + w * 0.06, low, z + 0.45], [-w * 0.15, low - h * 0.012, z + 0.45], [w * 0.02, low - h * 0.02, z + 0.4], [H.x - w * 0.035, H.y - h * 0.06, H.z + 0.15], [H.x, H.y - 0.02, H.z + 0.05]], 0.024);
+      const L = across(-0.462), R = across(0.105), top = this.eyeY + h * 0.466, low = word.root.position.y - h * 0.03;
+      this.line = thread([[H.x, H.y + 0.03, H.z + 0.05], [across(0.108), H.y + h * 0.13, z + 0.1], [across(0.112), this.eyeY + h * 0.3, z - 0.1], [R - fit * 0.05, top - h * 0.02, z - 0.15], [across(-0.2), top + h * 0.004, z - 0.3], [L + fit * 0.05, top - h * 0.01, z - 0.2], [L, top - h * 0.12, z + 0.1], [L + fit * 0.004, low + h * 0.1, z + 0.35], [L + fit * 0.06, low, z + 0.45], [across(-0.15), low - h * 0.012, z + 0.45], [across(0.02), low - h * 0.02, z + 0.4], [H.x - fit * 0.035, H.y - h * 0.06, H.z + 0.15], [H.x, H.y - 0.02, H.z + 0.05]], 0.024);
       this.root.add(this.line.mesh);
       const spots = [[0.118, 0.07, 0.8], [0.455, 0.09, -0.5], [0.44, 0.33, -2.2]];
       this.bugs.forEach(({ b, i }) => { b.root.position.set(w * spots[i][0], bottom + h * spots[i][1], z + spots[i][2]); });
