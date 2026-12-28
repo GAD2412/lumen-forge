@@ -321,9 +321,6 @@ export class FoeCast {
   }
 
   clear() { for (const l of this.leaving) { l.model.root.visible = false; this.idle[l.model.kind].push(l.model); } this.leaving = []; this.sync([], 0); }
-
-  /** Everything visible once, so its shaders compile before the run starts. */
-  rehearse(on) { for (const list of Object.values(this.idle)) for (const m of list) m.root.visible = on; }
 }
 
 /** For the development viewer: the named models in a row. */

@@ -46,7 +46,7 @@ await Promise.all([
   part('results, clean restart, record kept over a reload, back to the title', {}, async ({ page, look }) => {
     await page.keyboard.press('Enter'); await look(rush, 'expert'); await ended(page); const end = await look(state);
     await page.keyboard.press('Enter'); assert.equal((await look(state)).screen, 'results', 'a key still held from the fight does not skip the results');
-    const text = await page.locator('.results').innerText(); assert.ok(text.includes(end.score.toLocaleString('en-US')), 'the final score is shown'); for (const goal of ['SURVIVE THE FORGE', 'RESTORE ALL RELAYS', 'PERFECT INTEGRITY', 'NEW RECORD']) assert.ok(text.includes(goal), goal);
+    const text = await page.locator('.results').innerText(); assert.ok(text.includes(end.score.toLocaleString('en-US')), 'the final score is shown'); for (const goal of ['Last 60 seconds', 'Light all relays', 'Take no hits', 'NEW RECORD', 'GAME OVER']) assert.ok(text.includes(goal), goal);
     await page.waitForTimeout(600); await page.keyboard.press('Enter'); await page.waitForTimeout(200); const s = await look(state);
     assert.deepEqual([s.screen, s.time, s.score, s.hull, s.relays, s.x], ['play', 0, 0, 3, 0, 0], 'nothing carries over');
     await look(rush, 'novice'); await ended(page); await page.getByRole('button', { name: 'Title' }).click(); assert.equal((await look(state)).screen, 'title');
@@ -73,7 +73,7 @@ await Promise.all([
   }),
   part('twenty runs in a row leave nothing behind', {}, async ({ page, look }) => {
     const size = () => { globalThis.gc?.(); const g = window.lumenForge, i = g.stage.renderer.info; return { heap: +(performance.memory.usedJSHeapSize / 1048576).toFixed(1), geometries: i.memory.geometries, textures: i.memory.textures, programs: i.programs.length, nodes: document.querySelectorAll('*').length }; };
-    let seed = 1; // the same runs every time: the first three meet everything there is to load
+    let seed = Math.floor(Math.random() * 1e6); // new runs every time: everything must be loaded before the first
     const once = async () => { await look(async ([skill, seed]) => { const g = window.lumenForge, { Autopilot, SKILL } = await import('./src/autopilot.js'); g.start(seed); const p = new Autopilot(SKILL[skill], 5); g.running = true; let n = 0; while (!g.world.over) { for (let i = 0; i < 4; i += 1) { const d = p.decide(g.world, 1 / 120); g.world.step(1 / 120, d.x, d.z); } g.tell(); g.view.draw(1 / 30, g.world); g.hud.update(1 / 30, g.world, ''); if ((n += 1) % 60 === 0) g.stage.render(); } g.finish(); g.scene.update(0.1); g.stage.render(); g.goTitle(); g.scene.update(0.1); g.stage.render(); }, ['expert', seed++]); };
     for (let i = 0; i < 3; i += 1) await once(); await page.waitForTimeout(300); const a = await look(size);
     for (let i = 0; i < 17; i += 1) await once(); await page.waitForTimeout(300); const b = await look(size);

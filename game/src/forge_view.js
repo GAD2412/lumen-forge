@@ -38,13 +38,17 @@ export class ForgeView {
     this.shown = [0, 1, 2].map(() => ({ live: false, cells: 0, charge: 1 })); // what the relays look like: they fill when the light arrives
   }
 
-  /** Put every model and effect on screen once so that nothing compiles or uploads during play. */
+  /**
+   * Draw everything there is once, hidden or not, so that nothing compiles or uploads during play. Hidden things used to
+   * reach the graphics card only when a run first showed them, which is why the count of geometries grew on some seeds.
+   */
   warm() {
-    this.cast.rehearse(true); this.eclipse.root.visible = true;
-    const g = { x: 0, z: 0, state: 'strike', clock: 0, attack: 'ember', marks: Array.from({ length: 5 }, () => ({ x: 0, z: 0, angle: 0 })) };
-    this.marks.show(g, 0); this.marks.show({ ...g, attack: 'lance' }, 0); this.fields.show(['gravity', 'tempest', 'tempest'].map((kind) => ({ kind, x: 0, z: 0, until: 1 })), 0, 0); this.rings.fire(0, 0, 1, 0xffffff); this.flash.fire([{ x: 0, z: 0 }, { x: 1, z: 0 }, { x: 0, z: 1 }], 0xffffff); this.orbs.send({ x: 0, z: 0 }, { x: 0, z: 0 }, 0, 0xffffff);
-    this.sparks.burst(0, 1, 0, 4, 1, CYAN); this.gameCamera(0); this.stage.renderer.compile(this.stage.scene, this.stage.camera); this.stage.render();
-    this.cast.rehearse(false); this.eclipse.root.visible = false; this.marks.show(null, 0); this.fields.show([], 0, 0); this.orbs.clear();
+    const { scene, camera, renderer } = this.stage, hidden = [], culled = [], lamps = [];
+    this.rings.fire(0, 0, 1, 0xffffff); this.flash.fire([{ x: 0, z: 0 }, { x: 1, z: 0 }, { x: 0, z: 1 }], 0xffffff); this.sparks.burst(0, 1, 0, 4, 1, CYAN); this.gameCamera(0);
+    scene.traverse((o) => { if (o.isPointLight && !this.arena.getObjectById(o.id)) lamps.push(o); if (!o.visible) hidden.push(o); if (o.frustumCulled) culled.push(o); });
+    for (const o of hidden) o.visible = true; for (const o of culled) o.frustumCulled = false;
+    for (const on of [true, false]) { for (const l of lamps) l.visible = on; renderer.compile(scene, camera); this.stage.render(); } // the title's lamp makes a second set of shaders
+    for (const l of lamps) l.visible = true; for (const o of hidden) o.visible = false; for (const o of culled) o.frustumCulled = true;
   }
 
   reset() {
