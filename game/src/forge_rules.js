@@ -94,14 +94,14 @@ export const ECLIPSE = {
   arrive: 47,
   earliest: 38, // with all three relays back it is drawn out early, and there is more time to break it
   descend: 1.5,
-  health: 6,
+  health: 7, // each live relay takes one as it lands
   radius: 1.35, // solid: KILO slides round it and is hurt only by its strikes
   perch: 4, // it lands between two conduits, clear of the star: a sweep across both of them goes round it
   perches: [-Math.PI / 6, (-5 * Math.PI) / 6],
   glide: 1.1,
   telegraph: 1.35,
   strike: 0.4,
-  open: 3.4,
+  open: 3.8,
   openPerRelay: 0.3,
   recoil: 0.5,
   lances: 4,

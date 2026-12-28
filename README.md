@@ -6,9 +6,18 @@
 
 ![The title screen of LUMEN FORGE](screenshots/1-title.jpg)
 
-KILO, a small star-forging robot, trails a thread of plasma. Close the thread into a loop and every machine inside is captured. Loop a dark relay together with machines and it comes back to life, and its wire to the star goes live. A live wire closes circuits for you: cross it twice and the part in between becomes the rest of your loop. Restore all three relays, break the armour of ECLIPSE, then circle the star to reignite it before the minute is up.
+KILO, a small star-forging robot, trails a thread of plasma. Close the thread into a loop and every machine inside is captured. Loop a dark relay together with machines and it comes back to life. Restore all three relays, break the armour of ECLIPSE, then circle the star to reignite it before the minute is up.
 
-![A capture closed through a live wire](screenshots/2-play.jpg)
+## The Living Circuit
+
+A restored relay sends a golden conduit to the star, and the conduits become part of your line.
+
+1. Cross a conduit. A white anchor ties your thread to it, and tied thread lasts longer than loose thread.
+2. Cross it again, or cross another live conduit. The gold between the two anchors closes the loop for you.
+
+Mint brackets show what would be caught if you closed now, and a dashed white ring shows where to cross. One conduit multiplies the catch by 1.5, two conduits joined through the star by 2, and every such catch also feeds the nearest dark relay. A crossing that catches nothing earns nothing.
+
+![A Living Circuit: two anchors, the gold conduits between them, and the machines it caught](screenshots/2-play.jpg)
 
 ## Run it
 
@@ -29,9 +38,9 @@ Add `?quality=low` on a modest computer. The game also lowers its own resolution
 
 ## Scoring
 
-- A capture pays `sum of the machines × combo × group bonus`. The combo climbs to ×8 while captures follow within about five seconds. Each extra machine in one loop adds 12%, up to 60%.
+- A capture pays `sum of the machines × combo × group bonus × conduit bonus`. The combo climbs to ×8 while captures follow within about five seconds. Each extra machine in one loop adds 12%, up to 60%.
 - A relay pays 1,500 and mends one integrity segment. All three pay 3,000 more.
-- Breaking ECLIPSE pays 4,000, reigniting the star 5,000. After that every capture scores double.
+- Breaking ECLIPSE pays 5,000, reigniting the star 10,000. After that every capture scores double. ECLIPSE lands on your network: each live relay strikes it once, and all three knock its core open. A Living Circuit hurts it twice as much as a plain loop.
 - Lasting the full minute pays 1,000, and 2,000 more without a single hit, provided a relay was restored.
 
 ## How it is built
@@ -42,6 +51,8 @@ Add `?quality=low` on a modest computer. The game also lowers its own resolution
 npm install                 # only for the tools below, never for playing
 npm test                    # rules and geometry
 npm run balance             # autopilots of several skills play many runs and print a table
+node tools/diagnose.mjs     # where runs go wrong: gaps, failed loops, sources of damage, timing
+node tools/ablation.mjs     # the same runs with parts of the Living Circuit switched off
 node tools/flowtest.mjs     # every screen and key in a real Chrome
 node tools/playtest.mjs     # a full run with real key presses, with frame times
 npm run shots               # takes screenshots/ from the running game

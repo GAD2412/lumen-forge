@@ -79,7 +79,9 @@ export class ForgeView {
       });
       sparks.burst(mid.x, 0.4, mid.z, 14 + n * 6 + e.chain * 3, 8, MINT, { life: 0.8, size: 0.07 });
     } else if (e.type === 'guardian') { stage.shake = 1; }
-    else if (e.type === 'guardianHit') { stage.shake = Math.max(stage.shake, 0.8); this.push = 0.7; rings.fire(e.x, e.z, 4.2, PALETTE.magenta, 0.6, 1); sparks.burst(e.x, 1.8, e.z, 70, 11, PINK, { size: 0.1, life: 0.9 }); this.kilo.cheer(); }
+    else if (e.type === 'guardianHit') {
+      if (e.network) world.relays.forEach((r, i) => { if (!r.live) return; this.forge.surge(i); for (let k = 0; k < 4; k += 1) this.orbs.send({ x: r.x * (1 - k * 0.22), z: r.z * (1 - k * 0.22) }, { x: e.x, y: 1.6, z: e.z }, k * 0.04, 0xffc45a); });
+      stage.shake = Math.max(stage.shake, 0.8); this.push = 0.7; rings.fire(e.x, e.z, 4.2, PALETTE.magenta, 0.6, 1); sparks.burst(e.x, 1.8, e.z, 70, 11, PINK, { size: 0.1, life: 0.9 }); this.kilo.cheer(); }
     else if (e.type === 'guardianDown') { stage.shake = 1.2; this.push = 1; for (let i = 0; i < 3; i += 1) rings.fire(e.x, e.z, 6 + i * 3, [PALETTE.ivory, PALETTE.amber, PALETTE.magenta][i], 0.7 + i * 0.25); sparks.burst(e.x, 1.6, e.z, 120, 17, GOLD, { size: 0.09, life: 1.3 }); sparks.burst(e.x, 1.6, e.z, 60, 11, PINK, { size: 0.1, life: 1.1 }); }
     else if (e.type === 'strike') { stage.shake = Math.max(stage.shake, 0.75); sparks.burst(e.x, 0.6, e.z, 50, 12, RED, { size: 0.08 }); }
     else if (e.type === 'exposed') rings.fire(e.x, e.z, 3, PALETTE.amber, 0.7);

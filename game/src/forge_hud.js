@@ -6,7 +6,7 @@ const ARROW = (turn) => `<i><svg viewBox="0 0 20 20" style="rotate:${turn}deg"><
 const TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="#62f5b1" stroke-width="4"><path d="M3 13l6 6L21 5"/></svg>';
 const CROSS = '<svg viewBox="0 0 24 24" fill="none" stroke="#8392bb" stroke-width="3"><circle cx="12" cy="12" r="9"/></svg>';
 const STEP_LOOP = '<svg viewBox="0 0 60 60" fill="none"><path d="M46 12A24 24 0 1 0 53 34" stroke="#36e5ff" stroke-width="6"/><path d="M41 5l11 6-9 9z" fill="#fff"/><path d="M22 26h16v12H22zM17 24l5 4M43 24l-5 4M17 40l5-4M43 40l-5-4" fill="#ff4f94" stroke="#ff4f94" stroke-width="3"/></svg>';
-const STEP_RELAY = '<svg viewBox="0 0 60 60" fill="none"><path d="M30 6l10 22-10 24-10-24z" fill="#62f5b1"/><path d="M10 34c0 9 9 15 20 15s20-6 20-15" stroke="#ffba45" stroke-width="5"/></svg>';
+const STEP_RELAY = '<svg viewBox="0 0 60 60" fill="none"><path d="M30 6l10 22-10 24-10-24z" fill="#ffba45"/><path d="M10 34c0 9 9 15 20 15s20-6 20-15" stroke="#f4eddc" stroke-width="5"/></svg>';
 const STEP_STAR = '<svg viewBox="0 0 60 60"><path d="M30 2l6 17 17-7-9 16 14 9-17 3 2 18-13-12-13 12 2-18L2 37l14-9-9-16 17 7z" fill="#ffba45"/><circle cx="30" cy="31" r="8" fill="#fff3d0"/></svg>';
 const number = (n) => Math.round(n).toLocaleString('en-US');
 

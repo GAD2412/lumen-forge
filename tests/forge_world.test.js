@@ -145,6 +145,13 @@ test('the guardian is only hurt while open, and harder by a Living Circuit', () 
   g.state = 'open'; hit(); assert.equal(g.health, ECLIPSE.health - 1); hit([0]); assert.equal(g.health, ECLIPSE.health - 1 - CONDUIT.strike);
   while (w.guardian) hit(); assert.equal(w.tally.guardian, REWARD.guardian);
 });
+test('the network KILO rebuilt strikes the guardian as it lands; all three relays knock it open', () => {
+  for (const live of [0, 2, 3]) {
+    const w = quietWorld(); w.relays.forEach((r, i) => { r.live = i < live; }); w.kilo.z = 6; w.summonGuardian(); const g = w.guardian;
+    assert.equal(g.health, ECLIPSE.health); while (g.state === 'arrive') w.step(1 / 120, 0, 0);
+    assert.equal(g.health, ECLIPSE.health - live); assert.equal(g.state, live === 3 ? 'open' : 'charge');
+  }
+});
 test('the guardian is solid: KILO slides round it unhurt, and is hurt only by its strikes', () => {
   const w = quietWorld(); w.summonGuardian(); const g = w.guardian; g.state = 'open'; g.clock = -99; w.kilo.x = g.x; w.kilo.z = g.z + 4;
   hold(w, [[0, -1, 1]]); assert.ok(Math.hypot(w.kilo.x - g.x, w.kilo.z - g.z) >= ECLIPSE.radius); assert.equal(w.stats.hits, 0);

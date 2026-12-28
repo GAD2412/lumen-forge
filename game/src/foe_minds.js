@@ -214,9 +214,13 @@ export const perchPoint = (i) => ({ x: Math.cos(ECLIPSE.perches[i]) * ECLIPSE.pe
 export function moveGuardian(world, dt) {
   const g = world.guardian;
   g.clock += dt; g.age += dt; g.recoil = Math.max(0, g.recoil - dt);
-  if (g.state === 'arrive' && g.clock > ECLIPSE.descend) startAttack(world, g);
+  if (g.state === 'arrive' && g.clock > ECLIPSE.descend) {
+    // It lands on the network KILO has rebuilt: every live relay strikes it, and all three together knock its core open.
+    if (world.relaysLive === 3) expose(world, g, true); else startAttack(world, g);
+    if (world.relaysLive > 0) world.hurtGuardian(world.relaysLive, true);
+  }
   else if (g.state === 'charge' && g.clock > ECLIPSE.telegraph) { setState(g, 'strike'); world.emit('strike', { attack: g.attack, x: g.x, z: g.z }); }
-  else if (g.state === 'strike' && g.clock > ECLIPSE.strike) { setState(g, 'open'); world.emit('exposed', { x: g.x, z: g.z }); }
+  else if (g.state === 'strike' && g.clock > ECLIPSE.strike) expose(world, g);
   else if (g.state === 'open' && g.clock > ECLIPSE.open + ECLIPSE.openPerRelay * world.relaysLive) { g.perch = 1 - g.perch; g.from = { x: g.x, z: g.z }; setState(g, 'glide'); }
   else if (g.state === 'glide') {
     const t = Math.min(1, g.clock / ECLIPSE.glide), k = t * t * (3 - 2 * t), to = perchPoint(g.perch);
@@ -224,6 +228,8 @@ export function moveGuardian(world, dt) {
     if (t >= 1) startAttack(world, g);
   }
 }
+
+function expose(world, g, landing = false) { setState(g, 'open'); world.emit('exposed', { x: g.x, z: g.z, landing }); }
 
 function startAttack(world, g) {
   setState(g, 'charge');

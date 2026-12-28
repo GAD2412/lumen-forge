@@ -85,6 +85,7 @@ export function digest(rows) {
     'KILO drove into it': `${num((100 * all((r) => r.harm).filter((h) => h.charged).length) / Math.max(1, all((r) => r.harm).length), 0)}%`,
     'relay 1/2/3 at': [0, 1, 2].map(relay).join(' / '), 'runs with 1/2/3': [1, 2, 3].map((n) => `${num((100 * rows.filter((r) => r.relayAt.length >= n).length) / rows.length, 0)}%`).join(' / '),
     conduitCircuits: `${num(sum((r) => r.wire) / rows.length)} a run, ${num((100 * sum((r) => r.wire)) / Math.max(1, good), 0)}% of circuits`, 'mean catch own/conduit': `${num((sum((r) => r.sizes.reduce((a, b) => a + b, 0)) - sum((r) => r.wireCatch)) / Math.max(1, good - sum((r) => r.wire)), 2)} / ${num(sum((r) => r.wireCatch) / Math.max(1, sum((r) => r.wire)), 2)}`,
+    'arrive/broken/ignited': ['bossAt', 'bossDown', 'ignite'].map((k) => { const t = rows.map((r) => r[k]).filter(Boolean).sort((a, b) => a - b); return t.length ? num(t[t.length >> 1]) : '-'; }).join(' / '),
     'boss windows/hits': `${num(mean(rows.filter((r) => r.bossAt).map((r) => r.windows)))} / ${num(mean(rows.filter((r) => r.bossAt).map((r) => r.bossHits)))}`, bossDown: `${num((100 * rows.filter((r) => r.bossDown).length) / rows.length, 0)}%`, ignite: `${num((100 * rows.filter((r) => r.ignited).length) / rows.length, 0)}%`,
     'score at 10..60': [0, 1, 2, 3, 4, 5].map((i) => num(pct(rows.map((r) => r.timeline[i]).filter((v) => v !== undefined), 0.5), 0)).join(' '),
   };

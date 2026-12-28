@@ -352,11 +352,11 @@ export class ForgeWorld {
     }
   }
 
-  hurtGuardian(amount) {
+  hurtGuardian(amount, network = false) {
     const g = this.guardian;
     g.health = Math.max(0, g.health - amount);
     g.recoil = ECLIPSE.recoil;
-    this.emit('guardianHit', { x: g.x, z: g.z, health: g.health, amount });
+    this.emit('guardianHit', { x: g.x, z: g.z, health: g.health, amount, network });
     if (g.health > 0) return;
     this.guardian = null;
     this.guardianDown = true;
@@ -451,7 +451,6 @@ export class ForgeWorld {
     this.guardian = { kind: 'eclipse', x, z, perch, radius: ECLIPSE.radius, health: ECLIPSE.health, state: 'arrive', clock: 0, age: 0, recoil: 0, attacks: 0, attack: 'lance', marks: [] };
     if (this.phase < 4) { this.phase = 4; this.emit('phase', { index: 4, name: PHASES[4].name }); }
     this.emit('guardian', { x, z });
-    if (this.relaysLive > 0) this.hurtGuardian(this.relaysLive);
     this.shove(x, z, 3.4, 7, 1);
   }
 
