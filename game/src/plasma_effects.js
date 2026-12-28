@@ -1,6 +1,6 @@
 // Plasma and impact: the drawn trail, the closing circuit, sparks, shock rings and the guardian's warnings. All pooled.
 import * as T from '../vendor/three.min.js';
-import { ECLIPSE, TRAIL } from './forge_rules.js';
+import { ECLIPSE, POWER, TRAIL } from './forge_rules.js';
 import { beamMaterial } from './star_reactor.js';
 
 const TAU = Math.PI * 2;
@@ -112,6 +112,8 @@ export class ShockRings {
   update(dt) { for (const r of this.pool) if (r.m.visible) { r.t += dt / r.life; r.m.material.uniforms.uT.value = Math.min(1, r.t); if (r.t >= 1) r.m.visible = false; } }
 }
 
+const FILL_MAX = 512; // corners: a line of the longest life KILO can fly, with room to spare
+
 /**
  * The closed circuit: the region fills with mint, a pulse of light runs once round its real boundary, then the line snaps
  * tight around the catch. Sides drawn by KILO stay cyan; sides lent by the conduits are gold.
@@ -122,7 +124,8 @@ export class CircuitFlash {
     this.pool = Array.from({ length: n }, () => {
       const uniforms = { uT: { value: 1 }, uC: { value: new T.Color() }, uMid: { value: new T.Vector3() }, uBad: { value: 0 } };
       // Painted, not added: it darkens the floor to deep teal, so the machines on it stand out instead of dissolving in light.
-      const fill = new T.Mesh(new T.BufferGeometry(), additive({ blending: T.NormalBlending, uniforms, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }', fragmentShader: `uniform float uT; uniform vec3 uC; uniform vec3 uMid; varying vec3 vP;
+      const corners = new Float32Array(FILL_MAX * 3).fill(0.045), shape = new T.BufferGeometry(); shape.setAttribute('position', new T.BufferAttribute(corners, 3).setUsage(T.DynamicDrawUsage)); shape.setIndex(new T.BufferAttribute(new Uint16Array(FILL_MAX * 3), 1).setUsage(T.DynamicDrawUsage));
+      const fill = new T.Mesh(shape, additive({ blending: T.NormalBlending, uniforms, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }', fragmentShader: `uniform float uT; uniform vec3 uC; uniform vec3 uMid; varying vec3 vP;
         float hex(vec2 p){ p.x *= 1.1547; p.y += mod(floor(p.x), 2.0) * 0.5; p = abs(fract(p) - 0.5); return abs(max(p.x * 1.5 + p.y, p.y * 2.0) - 1.0); }
         void main(){ float r = length(vP.xz - uMid.xy) / uMid.z, front = 1.0 - uT * 1.25; float lattice = smoothstep(0.12, 0.0, hex(vP.xz * 1.9)); float off = (r - front) * 7.0, edge = exp(-off * off); float flash = exp(-uT * 7.0);
           gl_FragColor = vec4(uC * (0.2 + flash * 0.4 + lattice * 0.16 + edge * 0.35), 0.8 * (1.0 - smoothstep(0.6, 1.0, uT))); }` }));
@@ -141,9 +144,9 @@ export class CircuitFlash {
     const f = this.pool[this.next]; this.next = (this.next + 1) % this.pool.length;
     let x = 0, z = 0; for (const p of poly) { x += p.x; z += p.z; } x /= poly.length; z /= poly.length;
     let reach = 0.5; for (const p of poly) reach = Math.max(reach, Math.hypot(p.x - x, p.z - z));
-    const tri = T.ShapeUtils.triangulateShape(poly.map((p) => new T.Vector2(p.x, p.z)), []);
-    f.fill.geometry.dispose(); f.fill.geometry = new T.BufferGeometry();
-    f.fill.geometry.setAttribute('position', new T.Float32BufferAttribute(poly.flatMap((p) => [p.x, 0.045, p.z]), 3)); f.fill.geometry.setIndex(tri.flat());
+    // Written into buffers made once: a new geometry for every catch is what made the count of live geometries wander.
+    const tri = T.ShapeUtils.triangulateShape(poly.map((p) => new T.Vector2(p.x, p.z)), []), { position } = f.fill.geometry.attributes, { index } = f.fill.geometry;
+    poly.forEach((p, i) => position.setXYZ(i, p.x, 0.045, p.z)); tri.forEach((t, i) => index.setXYZ(i * 3, t[0], t[1], t[2])); position.needsUpdate = index.needsUpdate = true; f.fill.geometry.setDrawRange(0, tri.length * 3);
     f.rope.lay(poly.length + 1, (i) => { const p = poly[i % poly.length]; return { x: p.x - x, z: p.z - z, age: lent > 0 && i >= poly.length - lent ? 1 : 0, s: i / poly.length }; }, 0.24);
     f.holder.position.set(x, 0.05, z); f.holder.scale.setScalar(1); f.squeeze = good; f.uniforms.uBad.value = good ? 0 : 1;
     f.uniforms.uC.value.set(hex); f.uniforms.uMid.value.set(x, z, reach); f.t = 0; f.fill.visible = true;
@@ -193,6 +196,38 @@ export class AnchorMarks {
     const { target, link } = this; target.root.visible = link.visible = Boolean(preview); if (!preview) return;
     const { x, z } = world.kilo, dx = preview.x - x, dz = preview.z - z, d = Math.hypot(dx, dz);
     target.root.position.set(preview.x, 0, preview.z); target.uniforms.uTime.value = time; link.position.x = x; link.position.z = z; link.rotation.y = -Math.atan2(dz, dx); link.scale.x = d; this.dots.value = d;
+  }
+}
+
+/** What GRAVITY and TEMPEST have opened on the floor: a well that winds inward, with the loop to fly round it, and a storm. */
+export class FieldMarks {
+  constructor(scene, n = 3) {
+    const flat = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), stone = new T.OctahedronGeometry(0.3, 0).scale(0.9, 1.7, 0.9);
+    this.pool = Array.from({ length: n }, () => {
+      const uniforms = { uTime: { value: 0 }, uOn: { value: 0 }, uStorm: { value: 0 }, uSize: { value: 4 } }, root = new T.Group();
+      const disc = new T.Mesh(flat, additive({ uniforms, vertexShader: PLAIN, fragmentShader: `uniform float uTime; uniform float uOn; uniform float uStorm; uniform float uSize; varying vec2 vUv;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        void main(){ vec2 p = (vUv * 2.0 - 1.0) * uSize; float r = length(p), a = atan(p.y, p.x);
+          float arms = pow(0.5 + 0.5 * sin(a * 3.0 + log(r + 0.25) * 5.0 + uTime * 5.5), 3.0) * smoothstep(uSize, 1.2, r) * smoothstep(0.2, 0.7, r);
+          float loop = smoothstep(0.075, 0.03, abs(r - 2.35)) * smoothstep(0.2, 0.27, abs(fract(a * 2.2282 - uTime * 0.8) - 0.5));
+          vec3 well = vec3(0.62, 0.34, 1.5) * (arms * 0.55 + smoothstep(0.08, 0.0, abs(r - 0.42)) * 0.8) + vec3(1.25, 1.2, 1.5) * loop;
+          float cell = floor(a * 3.8197 + 12.0), beat = floor(uTime * 11.0), fork = h(vec2(cell, beat)); float zig = (fract(a * 3.8197 + 12.0) - 0.5) + 0.28 * sin(r * 7.0 + fork * 40.0) + 0.12 * sin(r * 17.0 + beat);
+          float bolt = smoothstep(0.07, 0.0, abs(zig)) * step(0.62, fork) * smoothstep(uSize, uSize * 0.6, r) * smoothstep(0.2, 0.9, r);
+          vec3 storm = vec3(0.1, 0.95, 1.15) * (smoothstep(0.06, 0.02, abs(r - uSize * 0.96)) * step(0.72, fract(a * 9.55 + uTime * 0.6)) + smoothstep(uSize, uSize * 0.5, r) * (0.05 + 0.05 * sin(r * 5.0 - uTime * 9.0))) + vec3(0.8, 1.5, 1.6) * bolt;
+          gl_FragColor = vec4(mix(well, storm * step(r, uSize), uStorm) * uOn, 1.0); }` }));
+      disc.position.y = 0.06; disc.renderOrder = 1; root.add(disc);
+      const crystal = new T.Mesh(stone, new T.MeshBasicMaterial({ color: new T.Color(1.15, 0.75, 2.1) })); crystal.position.y = 0.9; root.add(crystal); root.visible = false; scene.add(root);
+      return { root, disc, crystal, uniforms };
+    });
+  }
+
+  show(fields, now, time) {
+    this.pool.forEach((p, i) => {
+      const f = fields[i]; p.root.visible = Boolean(f); if (!f) return;
+      const storm = f.kind === 'tempest', size = storm ? POWER.tempest.reach : POWER.gravity.reach, left = f.until - now, age = (storm ? POWER.tempest : POWER.gravity).time - left, on = Math.min(1, age / 0.25, left / 0.4);
+      p.root.position.set(f.x, 0, f.z); p.disc.scale.setScalar(size); p.uniforms.uSize.value = size; p.uniforms.uTime.value = time; p.uniforms.uOn.value = on; p.uniforms.uStorm.value = storm ? 1 : 0;
+      p.crystal.visible = !storm; p.crystal.scale.setScalar(Math.max(0.01, on)); p.crystal.rotation.y = time * 3; p.crystal.position.y = 0.85 + 0.1 * Math.sin(time * 5);
+    });
   }
 }
 

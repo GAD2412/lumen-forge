@@ -179,7 +179,7 @@ export class ForgeWorld {
       const poly = this.conduitRegion(anchor, hit);
       if (polygonArea(poly) < TRAIL.minArea) continue;
       const count = this.worth(poly), a = anchor.conduit.id, b = hit.conduit.id;
-      if (count > 0 && (best === null || count >= best.count)) best = { poly, count, via: a === b ? [a] : [a, b] };
+      if (count > 0 && (best === null || count >= best.count)) best = { poly, count, via: a === b ? [a] : [a, b], lent: poly.length - poly.findIndex((p) => p.x === hit.x && p.z === hit.z) };
     }
     return best;
   }
@@ -188,7 +188,7 @@ export class ForgeWorld {
     const hit = crossNetwork(this.conduits, from, to);
     if (!hit) return;
     const region = this.bestRegion(hit), { conduit } = hit;
-    if (region && this.completeCircuit(region.poly, hit, region.via)) this.restartTrail(hit.x, hit.z);
+    if (region && this.completeCircuit(region.poly, hit, region.via, region.lent)) this.restartTrail(hit.x, hit.z);
     const last = this.anchors[this.anchors.length - 1];
     if (last && last.conduit === conduit && this.headS - last.s < 2) this.anchors.pop(); // weaving over one conduit is one crossing
     const relay = this.relays[ownerOf(conduit, hit.s)];
@@ -279,8 +279,8 @@ export class ForgeWorld {
     return n;
   }
 
-  /** Close a region; `via` lists the conduits that were sides of it. False when there was nothing in it to act on. */
-  completeCircuit(poly, at, via = []) {
+  /** Close a region; `via` lists the conduits that lent it its last `lent` sides. False when there was nothing in it to act on. */
+  completeCircuit(poly, at, via = [], lent = via.length) {
     if (polygonArea(poly) < TRAIL.minArea) return false;
     const holds = (body, slack) => encloses(poly, body.x, body.z, slack);
     const caught = this.foes.filter((f) => this.capturable(f) && holds(f, f.radius * 0.45));
@@ -314,7 +314,7 @@ export class ForgeWorld {
     // A plain loop feeds the relay it goes round; a Living Circuit sends the light down the conduits to the nearest one.
     const relay = caught.length === 0 ? null : inside ?? (living && this.options.feed ? this.nearestDormant(at) : null);
     this.emit('circuit', {
-      poly, x: at.x, z: at.z, via, power, points, chain: this.chain, relay: relay ? relay.index : -1, run: s.livingRun,
+      poly, x: at.x, z: at.z, via, lent, power, points, chain: this.chain, relay: relay ? relay.index : -1, run: s.livingRun,
       caught: caught.map((f) => ({ id: f.id, kind: f.kind, x: f.x, z: f.z })), area: polygonArea(poly),
     });
     this.extendChain();

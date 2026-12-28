@@ -38,7 +38,8 @@ html, body { height: 100%; overflow: hidden; background: #050914; }
 .hull i.gone { background: rgba(255, 90, 72, .3); box-shadow: none; }
 .hull.low i:not(.gone) { background: var(--red); animation: beat .7s infinite; }
 .relays { display: flex; gap: .5em; }
-.state .label { margin-top: -.5em; text-shadow: 0 0 .5em #050914, 0 0 .2em #050914; }
+.relays span { display: grid; justify-items: center; gap: .1em; font-size: 1.05em; font-weight: 700; letter-spacing: .06em; color: #9fb0d8; text-shadow: 0 0 .5em #050914, 0 0 .2em #050914; }
+.relays .lit { color: var(--ink); }
 .relays canvas { width: 4.4em; height: 4.4em; }
 .boss { position: absolute; left: 50%; bottom: .7em; transform: translateX(-50%); width: 42em; text-align: center; }
 .boss .label { color: #ff8aa8; font-size: 1.25em; text-shadow: 0 0 .4em #050914, 0 0 .2em #050914; }

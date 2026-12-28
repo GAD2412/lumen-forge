@@ -62,10 +62,11 @@ export class EclipseModel {
       for (const [a, b] of [[0.34, 0.22], [-0.34, 0.22], [0.34, -0.22], [-0.34, -0.22]]) kit.add(m.brass, ball(0.034, 10, 8), { m: HULL.seat(yaw + a, pitch + b, 0.125) });
       kit.into(g);
       const d = new T.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-      return { g, d, lost: 0 };
+      return { g, d, lost: 0, spin: new T.Vector3(1.3 + pitch, yaw, -yaw * 0.8) };
     });
   }
 
+  /** Three rings of mass turning round it. Each one comes loose, tips over and crashes as the armour goes. */
   buildOrbits(m) {
     this.orbits = [[1.52, 0.055, 0.35, 0.2], [1.78, 0.042, -0.5, 0.75], [2.02, 0.034, 0.15, -0.6]].map(([R, r, x, z], n) => {
       const g = joint(this.body), kit = new Kit(); g.rotation.set(x, 0, z);
@@ -77,7 +78,7 @@ export class EclipseModel {
         if (i % 2 === 0) kit.add(this.veins, ball(0.07, 12, 8), { p: [p[0] * 1.06, 0, p[2] * 1.06] });
       }
       kit.into(spin);
-      return { spin, rate: [0.5, -0.36, 0.27][n] };
+      return { g, spin, tip: [x, z], rate: [0.5, -0.36, 0.27][n], holds: [2, 4, 5][n], lost: 0 };
     });
   }
 
@@ -92,24 +93,33 @@ export class EclipseModel {
     return { shoulder, elbow, s };
   }
 
+  /** Whole again, for the next run. */
+  mend() { for (const p of [...this.plates, ...this.orbits]) p.lost = 0; this.now = null; this.jolt = 0; }
+
   place(g, time) {
+    const dt = Math.min(0.05, Math.max(0, time - (this.now ?? time))); this.now = time; this.jolt = Math.max(0, (g.recoil > (this.felt ?? 0) ? 1 : this.jolt ?? 0) - dt * 2.4); this.felt = g.recoil;
     const arriving = g.state === 'arrive' ? Math.min(1, g.clock / ECLIPSE.descend) : 1, ease = 1 - (1 - arriving) ** 3;
     this.root.position.set(g.x, (1 - ease) * 13, g.z);
     this.foot.position.y = 0.06 - this.root.position.y / 1.1; const mark = this.foot.material.uniforms; mark.uTime.value = time; mark.uLand.value = 0.4 + 0.6 * ease;
     mark.uOpen.value += ((g.state === 'open' ? 1 : 0) - mark.uOpen.value) * 0.2;
     const open = g.state === 'open', charge = g.state === 'charge' ? g.clock / ECLIPSE.telegraph : 0;
-    this.body.position.y = 2.0 + Math.sin(time * 1.5) * 0.12 - (open ? 0.35 : 0);
-    this.tilt.rotation.set((open ? 0.34 : -0.08) + Math.sin(time * 1.1) * 0.05, Math.sin(time * 0.7) * 0.22, Math.sin(time * 0.9) * 0.05 + (g.recoil > 0 ? Math.sin(time * 60) * 0.09 : 0));
-    this.orbits.forEach((o) => { o.spin.rotation.y = time * o.rate * (open ? 0.5 : 1 + charge * 3); });
+    const stalled = g.stall > 0, sag = open ? 0.45 + (1 - g.health / ECLIPSE.health) * 0.25 : 0;
+    this.body.position.y = 2.0 + Math.sin(time * 1.5) * 0.12 - sag + this.jolt * 0.35; this.body.position.x = stalled ? Math.sin(time * 70) * 0.05 : 0;
+    this.tilt.rotation.set((open ? 0.34 : -0.08) + Math.sin(time * 1.1) * 0.05 - this.jolt * 0.5, Math.sin(time * 0.7) * 0.22, Math.sin(time * 0.9) * 0.05 + (g.recoil > 0 ? Math.sin(time * 60) * 0.09 : 0));
+    this.orbits.forEach((o) => {
+      o.spin.rotation.y += dt * o.rate * (open ? 0.5 : stalled ? 0.2 : 1 + charge * 5);
+      o.lost = g.health <= o.holds ? Math.min(1, o.lost + dt * 1.1) : 0; // it slips its bearing, tips, grows in the fall and breaks on the floor
+      const fall = o.lost * o.lost; o.g.visible = o.lost < 1; o.g.rotation.set(o.tip[0] * (1 - o.lost) + Math.sin(o.lost * 14) * 0.16 * (1 - o.lost), 0, o.tip[1] * (1 - o.lost)); o.g.position.y = -fall * (this.body.position.y - 0.12) / 1; o.g.scale.setScalar(1 + o.lost * 0.38);
+    });
     this.plates.forEach((p, i) => {
-      p.lost = i >= g.health ? Math.min(1, p.lost + 0.03) : 0;
-      const out = p.lost * 2.4 + (open ? 0.16 : 0) + charge * 0.05;
-      p.g.position.copy(p.d).multiplyScalar(out); p.g.position.y -= p.lost * p.lost * 2.6; p.g.rotation.x = p.lost * 3; p.g.visible = p.lost < 1;
+      p.lost = i >= g.health - 1 ? Math.min(1, p.lost + dt * 1.25) : 0; // torn off, thrown clear, and gone under the floor
+      const out = p.lost * 3.4 + (open ? 0.2 : 0) + charge * 0.05;
+      p.g.position.copy(p.d).multiplyScalar(out); p.g.position.y += p.lost * 1.6 - p.lost * p.lost * 5.2; p.g.rotation.set(p.spin.x * p.lost * 3, p.spin.y * p.lost * 2, p.spin.z * p.lost * 3); p.g.visible = p.lost < 1;
     });
     this.arms.forEach(({ shoulder, elbow, s }) => { shoulder.rotation.set(-charge * 0.9, 0, s * (0.1 + 0.08 * Math.sin(time * 1.6 + s) + (g.state === 'strike' ? 0.7 : charge * 0.45) - (open ? 0.2 : 0))); elbow.rotation.set(-0.2 - charge * 0.7, 0, s * charge * 0.4); });
-    this.shield.visible = !open; this.shield.rotation.y = time * 0.4; this.shieldGlow.opacity = 0.1 + 0.14 * charge;
+    this.shield.visible = !open; this.shield.rotation.y = time * 0.4; this.shieldGlow.opacity = 0.1 + 0.14 * charge; this.shieldGlow.color.copy(glowColor(stalled ? 0x4fe6f2 : 0xff5a9c, stalled ? 1.6 : 0.9));
     this.flash = Math.max(0, g.recoil);
     const beat = open ? 1.7 + 0.6 * Math.sin(time * 11) : 0.75 + charge * 1.6;
-    this.eye.color.copy(glowColor(open ? 0xff4b8f : 0xd01e62, beat + this.flash * 3)); this.iris.color.copy(glowColor(0xffffff, open ? 2.6 : 0.9 + charge)); this.veins.color.copy(glowColor(0xff2f6a, 0.8 + charge * 1.4 + this.flash * 2));
+    const bare = 1 - g.health / ECLIPSE.health; this.eye.color.copy(glowColor(open ? 0xffa24b : 0xd01e62, beat + bare * 0.5 + this.flash * 3)); this.iris.color.copy(glowColor(0xffffff, open ? 2.6 : 0.9 + charge)); this.veins.color.copy(glowColor(stalled ? 0x4fe6f2 : 0xff2f6a, 0.8 + bare * 1.3 + charge * 1.4 + this.flash * 2));
   }
 }

@@ -1,5 +1,6 @@
 // LUMEN FORGE: a 60-second arcade run. This file only conducts: rules, picture, sound and screens live in their own files.
-import { RUN_SECONDS, STEP } from './forge_rules.js';
+import { RELAY, RUN_SECONDS, STEP } from './forge_rules.js';
+import { RELAY_INK } from './relay_machines.js';
 import { ForgeWorld } from './forge_world.js';
 import { ArrowInput } from './arrow_input.js';
 import { ForgeHud } from './forge_hud.js';
@@ -95,7 +96,7 @@ export class LumenForge {
       case 'charge_relay': sound.cue('feed', e.cells); break;
       case 'phase': sound.play(e.index); if (e.index < 4) hud.banner(e.name, ['', 'Stingers dash along the red lane', 'Severs cut the line. Mines spoil a loop', 'Catch wisps while the shield is open'][e.index]); break;
       case 'guardian': sound.cue('guardian'); hud.banner('ECLIPSE', world.relaysLive === 3 ? 'Your relays knock it open. Circle it' : 'Dodge, then circle its open core', '#ff8aa8'); hud.say('Eclipse, the corrupted guardian, has arrived.'); break;
-      case 'guardianHit': sound.cue('guardianHit'); hud.pop(`−${e.amount}`, at(), e.network ? '#ffd27a' : '#ff9db8', 1.4, e.network ? 'RELAY STRIKE' : 'ECLIPSE HIT'); this.slow = 0.07; break;
+      case 'guardianHit': sound.cue('guardianHit'); hud.pop(`−${e.amount}`, at(), e.by === 'loop' ? '#ff9db8' : '#ffd27a', 1.4, e.by === 'loop' ? 'ARMOUR TORN' : e.by === 'solar' ? 'SOLAR STRIKE' : 'RELAY STRIKE'); this.slow = 0.07; break;
       case 'guardianDown': sound.cue('guardianDown'); hud.banner('ECLIPSE BROKEN', world.relaysLive === 3 ? 'Circle the star to ignite it' : 'Restore the relays to open the star', '#ffc65c'); this.slow = 0.14; break;
       case 'ignite': sound.cue('ignite'); hud.banner('STAR REIGNITED', '+10,000. Every catch scores double', '#ffdf9a'); this.slow = 0.16; break;
       case 'hurt': sound.cue('hurt'); hud.hurt(); this.slow = 0.08; hud.say(`Hit. Integrity ${e.left}.`); break;
@@ -103,7 +104,8 @@ export class LumenForge {
       case 'spoiled': sound.cue('spoiled'); hud.pop('SPOILED', at(), '#ff7a62', 1, 'MINE INSIDE'); break;
       case 'idle': hud.pop('EMPTY', at(), '#c9d8f5', 0.8, 'BRING MACHINES'); break;
       case 'late': sound.cue('late'); hud.pop('TOO LATE', at(), '#c9d8f5', 0.8, 'THE LINE FADED'); break;
-      case 'exposed': sound.cue('exposed'); if (e.landing) break; hud.pop('CORE OPEN', view.project(e.x, 3.6, e.z), '#ffe2a6', 1); break;
+      case 'exposed': sound.cue('exposed'); if (e.by === 'network') break; hud.pop('CORE OPEN', view.project(e.x, 3.6, e.z), '#ffe2a6', 1); break;
+      case 'answer': sound.cue('answer', e.relay); hud.pop(RELAY.names[e.relay], view.project(e.x, 0.6, e.z), RELAY_INK[e.relay], 0.95, ['BLASTS THEM BACK', 'PULLS THEM IN', 'SLOWS THEM'][e.relay]); break;
       case 'deflect': sound.cue('deflect'); hud.pop('SHIELDED', at(), '#d5dcf2', 0.8); break;
       case 'warn': case 'sever': case 'dash': case 'shield': case 'charge': case 'strike': case 'chainLost': case 'anchor': case 'anchorLost': sound.cue(e.type); break;
       default:

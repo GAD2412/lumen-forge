@@ -85,6 +85,11 @@ export class ForgeSound {
       // A Living Circuit rings on top of the catch: an open fifth climbing in gold, higher for each one in a row.
       case 'living': { const up = Math.min(5, a - 1) * 2; chime([50, 57, 62, 69, 74, 81].map((k) => k + up), 0.04, { type: 'sawtooth', gain: 0.075, len: 0.55, wet: true, cut: 3200 }); this.tone(t, 73, 0.6, { type: 'sine', gain: 0.4, to: 147 }); break; }
       case 'anchor': chime([81, 88], 0.05, { type: 'sine', gain: 0.12, len: 0.18, wet: true }); break;
+      case 'answer': // a hammer on brass, a drop into the well, a crackle
+        if (a === 0) { this.tone(t, 180, 0.5, { type: 'sine', gain: 0.4, to: 60 }); chime([74, 81, 86], 0.03, { type: 'triangle', gain: 0.14, len: 0.4, wet: true }); }
+        else if (a === 1) { this.tone(t, 420, 0.8, { type: 'sine', gain: 0.3, to: 62 }); chime([69, 65, 60], 0.09, { type: 'sine', gain: 0.12, len: 0.4, wet: true }); }
+        else { this.noise(t, 0.5, { gain: 0.24, from: 7000, to: 1400, q: 4 }); chime([88, 83, 90, 81], 0.045, { type: 'square', gain: 0.05, len: 0.08 }); }
+        break;
       case 'late': case 'anchorLost': T3(520, 0, { len: 0.22, to: 260, type: 'triangle', gain: 0.07 }); break;
       case 'feed': T3(NOTE(62 + a * 5), 0, { len: 0.22, type: 'triangle', gain: 0.18, wet: true }); break;
       case 'relay': this.tone(t, 70, 0.9, { type: 'sawtooth', gain: 0.2, to: 280, cut: 900 }); this.noise(t, 0.7, { gain: 0.14, from: 500, to: 5000 }); chime([62, 69, 74, 78, 81, 86], 0.075, { type: 'triangle', gain: 0.2, len: 0.75, wet: true }); break;

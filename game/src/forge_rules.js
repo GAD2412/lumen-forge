@@ -58,6 +58,7 @@ export const RELAY = {
   recharge: 6, // seconds between two answers of one relay
   angles: [-Math.PI / 2, Math.PI / 6, (5 * Math.PI) / 6],
   names: ['SOLAR', 'GRAVITY', 'TEMPEST'],
+  verbs: ['BLAST', 'PULL', 'SLOW'],
 };
 
 // What a relay does where KILO ties his line to its conduit. None of them catches anything: they set up the loop.
@@ -102,7 +103,7 @@ export const ECLIPSE = {
   arrive: 47,
   earliest: 37, // with all three relays back it is drawn out early, and there is more time to break it
   descend: 1.5,
-  health: 7, // each live relay takes one as it lands
+  health: 8, // each live relay takes one as it lands
   loop: [2, 3], // what one loop round its open core tears off: drawn alone, or closed through the network
   slip: 0.75, // after a loop it breaks away this soon, so every layer takes a window of its own
   short: 3.5, // seconds an arc stays dark where a strike has hit it

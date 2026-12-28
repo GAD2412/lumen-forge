@@ -1,6 +1,6 @@
 // Everything written on the screen: title, score, clock, combo, relays, guardian bar, hints and the results.
 import { CHAIN, ECLIPSE, PHASES, PLAYER, RELAY, RUN_SECONDS } from './forge_rules.js';
-import { drawRelayIcon } from './celestial_forge.js';
+import { RELAY_INK, drawRelayBadge } from './relay_machines.js';
 
 const ARROW = (turn) => `<i><svg viewBox="0 0 20 20" style="rotate:${turn}deg"><path d="M10 3l8 12H2z"/></svg></i>`;
 const TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="#62f5b1" stroke-width="4"><path d="M3 13l6 6L21 5"/></svg>';
@@ -18,7 +18,7 @@ export class ForgeHud {
         <div class="strip"><i></i></div>
         <div class="score"><span class="label">SCORE</span><b>0</b><div class="chain"><b>×1</b><div><span>COMBO</span><i></i></div></div></div>
         <div class="clock"><span class="label"></span><b>60</b><span class="unit">SEC</span></div>
-        <div class="state"><div class="hull" role="img"></div><div class="relays"></div><span class="label">RELAYS</span></div>
+        <div class="state"><div class="hull" role="img"></div><div class="relays"></div></div>
         <div class="banner"></div>
         <div class="boss" hidden><span class="label">ECLIPSE — CORRUPTED GUARDIAN</span><div></div></div>
         <div class="hint panel" hidden></div>
@@ -36,7 +36,7 @@ export class ForgeHud {
     root.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) { b.blur(); act(b.dataset.act); } });
     this.el = { play: $('.play'), title: $('.title'), results: $('.results'), pause: $('.pause'), score: $('.score>b'), chain: $('.chain'), chainN: $('.chain b'), chainBar: $('.chain i'), clock: $('.clock'), time: $('.clock b'), phase: $('.clock .label'), strip: $('.strip i'), hull: $('.hull'), relays: $('.relays'), boss: $('.boss'), bossBar: $('.boss div'), hint: $('.hint'), banner: $('.banner'), hurt: $('.hurt'), live: $('.live'), best: $('.best'), sound: $('.sound'), corner: $('.corner') };
     this.el.hull.innerHTML = '<i></i>'.repeat(PLAYER.integrity); this.el.bossBar.innerHTML = '<i></i>'.repeat(ECLIPSE.health);
-    this.icons = [0, 1, 2].map(() => { const c = document.createElement('canvas'); c.width = c.height = 128; this.el.relays.append(c); return c; });
+    this.icons = [0, 1, 2].map((i) => { const c = document.createElement('canvas'); c.width = c.height = 128; const box = document.createElement('span'); box.append(c, RELAY.verbs[i]); box.style.setProperty('--ink', RELAY_INK[i]); this.el.relays.append(box); return c; });
     this.pops = Array.from({ length: 12 }, () => { const p = document.createElement('div'); p.className = 'pop'; this.el.play.append(p); return p; }); this.nextPop = 0; this.motions = new Map();
     this.seen = {};
   }
@@ -54,13 +54,6 @@ export class ForgeHud {
   /** Write only what changed since the last frame. */
   once(key, value, write) { if (this.seen[key] !== value) { this.seen[key] = value; write(value); } }
 
-  drawIcon(i, cells, live) {
-    const g = this.icons[i].getContext('2d'), n = RELAY.cells; g.clearRect(0, 0, 128, 128); g.save(); g.translate(64, 64);
-    g.fillStyle = live ? '#ffc24d' : 'rgba(12,19,42,.92)'; g.beginPath(); g.arc(0, 0, 46, 0, 7); g.fill(); g.lineWidth = 11;
-    for (let k = 0; k < n; k += 1) { const a = -Math.PI / 2 + (k / n) * Math.PI * 2; g.strokeStyle = k < cells || live ? '#ffc24d' : 'rgba(160,185,235,.38)'; g.beginPath(); g.arc(0, 0, 55, a + 0.09, a + (Math.PI * 2) / n - 0.09); g.stroke(); }
-    g.fillStyle = g.strokeStyle = live ? '#3a1c02' : '#c9d8f5'; drawRelayIcon(g, i, 25); g.restore();
-  }
-
   update(dt, world, hint) {
     const { el } = this, left = Math.max(0, RUN_SECONDS - world.time);
     this.shownScore += (world.score - this.shownScore) * (1 - Math.exp(-dt * 14)); if (Math.abs(world.score - this.shownScore) < 1) this.shownScore = world.score;
@@ -71,7 +64,10 @@ export class ForgeHud {
     this.once('chain', world.chain, (v) => { el.chain.classList.toggle('on', v > 1); el.chain.classList.toggle('hot', v >= 5); if (v > 1) el.chainN.textContent = `×${v}`; });
     if (world.chain > 1) el.chainBar.style.setProperty('--left', Math.max(0, world.chainClock / CHAIN.window).toFixed(3));
     this.once('hull', world.kilo.integrity, (v) => { [...el.hull.children].forEach((c, i) => c.classList.toggle('gone', i >= v)); el.hull.classList.toggle('low', v === 1); el.hull.setAttribute('aria-label', `Integrity ${v} of ${PLAYER.integrity}`); });
-    world.relays.forEach((r, i) => this.once(`relay${i}`, r.live ? 9 : r.cells, () => this.drawIcon(i, r.cells, r.live)));
+    world.relays.forEach((r, i) => {
+      const fill = r.live ? Math.ceil(Math.max(0, Math.min(1, 1 - (r.readyAt - world.time) / RELAY.recharge)) * 24) / 24 : r.cells / RELAY.cells;
+      this.once(`relay${i}`, `${r.live}${fill}`, () => { drawRelayBadge(this.icons[i], i, { live: r.live, fill }); this.icons[i].parentNode.classList.toggle('lit', r.live); });
+    });
     this.once('boss', world.guardian ? world.guardian.health : -1, (v) => { el.boss.hidden = v < 0; [...el.bossBar.children].forEach((c, i) => c.classList.toggle('gone', i >= v)); });
     this.once('hint', hint, (v) => { el.hint.hidden = !v; if (v) el.hint.innerHTML = v; });
     this.animate(dt);
