@@ -86,8 +86,8 @@ export class LumenForge {
         const count = `${n} CAUGHT`, xs = e.poly.map((p) => p.x), zs = e.poly.map((p) => p.z), midX = (Math.min(...xs) + Math.max(...xs)) / 2;
         // The number stands just off the region, above or below it, on the side away from KILO: it never covers him or the catch.
         const above = view.project(midX, 0, Math.min(...zs)), below = view.project(midX, 0, Math.max(...zs)), kilo = at(), far = (p) => Math.hypot(p.x - kilo.x, p.y - kilo.y);
-        above.y -= innerHeight * 0.07; below.y += innerHeight * 0.05; const spot = above.y > innerHeight * 0.26 && (below.y > innerHeight * 0.82 || far(above) > far(below)) ? above : { x: below.x, y: Math.min(innerHeight * 0.82, below.y) };
-        if (Math.abs(spot.y - kilo.y) < innerHeight * 0.16) { const side = spot.x < kilo.x ? -1 : 1; spot.x = kilo.x + side * Math.max(innerWidth * 0.17, Math.abs(spot.x - kilo.x)); }
+        above.y -= innerHeight * 0.07; below.y += innerHeight * 0.075; const spot = above.y > innerHeight * 0.26 && (below.y > innerHeight * 0.82 || far(above) > far(below)) ? above : { x: below.x, y: Math.min(innerHeight * 0.82, below.y) };
+        if (Math.abs(spot.y - kilo.y) < innerHeight * 0.16) { const side = spot.x < kilo.x ? -1 : 1; spot.x = kilo.x + side * Math.max(innerWidth * 0.22, Math.abs(spot.x - kilo.x)); }
         hud.pop(`+${e.points.toLocaleString('en-US')}`, spot, living ? '#ffd27a' : '#a9f6ff', 1 + Math.min(0.8, e.points / 6000), living ? `LIVING CIRCUIT ×${e.power}` : count);
         if (n >= 4 || living) this.slow = 0.055; break;
       }

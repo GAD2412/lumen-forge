@@ -9,7 +9,7 @@ import { FoeCast } from './foe_models.js';
 import { EclipseModel } from './eclipse_guardian.js';
 import { AnchorMarks, CircuitFlash, LightOrbs, PlasmaTrail, ShockRings, SparkPool, StrikeMarks } from './plasma_effects.js';
 
-const KILO_SIZE = 1.14;
+const KILO_SIZE = 1.28;
 const PREVIEW_EVERY = 1 / 20; // seconds between looks at what closing now would catch
 const CYAN = new T.Color(0.25, 1.3, 1.6), GOLD = new T.Color(1.7, 0.95, 0.3), MINT = new T.Color(0.45, 1.6, 1.0), PINK = new T.Color(1.7, 0.3, 0.75), RED = new T.Color(1.9, 0.35, 0.2), WHITE = new T.Color(1.5, 1.6, 1.7);
 
@@ -65,13 +65,13 @@ export class ForgeView {
       const mid = this.flash.fire(e.poly, PALETTE.mint, e.via.length);
       for (const i of e.via) this.forge.surge(i);
       if (living) { this.ends = [e.poly[0], { x: e.x, z: e.z }].map(({ x, z }) => ({ x, z, born: Infinity })); this.endsLeft = 0.8; }
-      if (living) sparks.burst(e.x, 0.3, e.z, 16, 7, GOLD, { life: 0.8, size: 0.07 });
+      if (living) sparks.burst(e.x, 0.3, e.z, 10, 7, GOLD, { life: 0.7, size: 0.06 });
       this.kilo.cheer(); this.push = Math.max(this.push, big ? 0.55 : living ? 0.4 : 0.2); stage.shake = Math.max(stage.shake, 0.2 + n * 0.06 + e.chain * 0.03);
       if (n === 0) return;
       const relay = e.relay >= 0 ? world.relays[e.relay] : null, to = relay ? { x: relay.x, y: 0.9, z: relay.z } : { x: 0, y: -0.3, z: 0 };
       const target = relay ? { live: relay.live, cells: relay.cells } : null, index = e.relay;
       e.caught.forEach((c, i) => {
-        this.cast.capture(c.id, mid.x, mid.z); sparks.burst(c.x, 0.6, c.z, big ? 7 : 11, 5, PINK, { life: 0.6 });
+        this.cast.capture(c.id, mid.x, mid.z); sparks.burst(c.x, 0.6, c.z, big ? 5 : 8, 5, PINK, { life: 0.5 });
         this.orbs.send(mid, to, 0.4 + i * 0.07, relay ? 0xffc45a : 0x8df4ff, () => {
           sparks.burst(to.x, 0.8, to.z, 10, 4, relay ? GOLD : CYAN, { life: 0.5 });
           if (target && i === n - 1) this.fillRelay(index, target);

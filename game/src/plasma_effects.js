@@ -39,11 +39,11 @@ class Strip {
 export class PlasmaTrail {
   constructor(scene) {
     this.uniforms = { uTime: { value: 0 }, uPower: { value: 0 } };
-    const tint = 'uniform float uTime; uniform float uPower; varying vec3 vD; vec3 hue(){ return mix(vec3(0.1,0.78,1.0), vec3(1.0,0.62,0.2), smoothstep(0.55, 1.0, uPower)); }';
+    const tint = 'uniform float uTime; uniform float uPower; varying vec3 vD; vec3 hue(){ return vec3(0.1,0.78,1.0); } /* always cyan: gold belongs to the conduits */';
     this.floor = new Strip(scene, 460, false, `${tint} void main(){ float d = abs(vD.x), life = 1.0 - smoothstep(0.74, 1.0, vD.y);
       float flow = 0.72 + 0.28 * sin(vD.z * 7.0 - uTime * 19.0) * sin(vD.z * 2.3 + uTime * 5.0), wob = 0.1 * sin(vD.z * 9.0 - uTime * 24.0);
       float core = smoothstep(0.3, 0.05, abs(vD.x + wob)), glow = pow(max(0.0, 1.0 - d), 1.8), flick = mix(1.0, step(0.35, fract(sin(floor(vD.z * 5.0) * 91.7) * 43.1 + uTime * 3.0)), smoothstep(0.7, 0.95, vD.y));
-      gl_FragColor = vec4((hue() * glow * (1.25 + 0.5 * uPower) * flow + vec3(1.7,2.1,2.2) * core) * life * flick, 1.0); }`, this.uniforms);
+      gl_FragColor = vec4((hue() * glow * (1.25 + 0.5 * uPower) * flow + vec3(1.2,1.6,1.7) * core) * life * flick, 1.0); }`, this.uniforms);
     this.curtain = new Strip(scene, 460, true, `${tint} void main(){ float up = vD.x * 0.5 + 0.5, life = 1.0 - smoothstep(0.6, 0.95, vD.y); float tongue = 0.6 + 0.4 * sin(vD.z * 5.0 - uTime * 13.0); gl_FragColor = vec4(hue() * pow(max(0.0, 1.0 - up), 2.2) * tongue * life * (0.45 + 0.35 * uPower), 1.0); }`, this.uniforms);
     this.head = { x: 0, z: 0, age: 0, s: 0 }; this.slot = { x: 0, z: 0, age: 0, s: 0 };
   }
@@ -121,10 +121,11 @@ export class CircuitFlash {
     this.scene = scene;
     this.pool = Array.from({ length: n }, () => {
       const uniforms = { uT: { value: 1 }, uC: { value: new T.Color() }, uMid: { value: new T.Vector3() }, uBad: { value: 0 } };
-      const fill = new T.Mesh(new T.BufferGeometry(), additive({ uniforms, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }', fragmentShader: `uniform float uT; uniform vec3 uC; uniform vec3 uMid; varying vec3 vP;
+      // Painted, not added: it darkens the floor to deep teal, so the machines on it stand out instead of dissolving in light.
+      const fill = new T.Mesh(new T.BufferGeometry(), additive({ blending: T.NormalBlending, uniforms, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }', fragmentShader: `uniform float uT; uniform vec3 uC; uniform vec3 uMid; varying vec3 vP;
         float hex(vec2 p){ p.x *= 1.1547; p.y += mod(floor(p.x), 2.0) * 0.5; p = abs(fract(p) - 0.5); return abs(max(p.x * 1.5 + p.y, p.y * 2.0) - 1.0); }
         void main(){ float r = length(vP.xz - uMid.xy) / uMid.z, front = 1.0 - uT * 1.25; float lattice = smoothstep(0.12, 0.0, hex(vP.xz * 1.9)); float off = (r - front) * 7.0, edge = exp(-off * off); float flash = exp(-uT * 7.0);
-          gl_FragColor = vec4(uC * (flash * 0.14 + lattice * (0.26 * (1.0 - uT)) + edge * 0.3 * (1.0 - uT) + 0.16 * (1.0 - uT)) * (1.0 - smoothstep(0.75, 1.0, uT)), 1.0); }` }));
+          gl_FragColor = vec4(uC * (0.2 + flash * 0.4 + lattice * 0.16 + edge * 0.35), 0.8 * (1.0 - smoothstep(0.6, 1.0, uT))); }` }));
       fill.renderOrder = 1; fill.frustumCulled = false; fill.visible = false; scene.add(fill);
       const holder = new T.Group(); scene.add(holder);
       const rope = new Strip(holder, 480, false, `uniform float uT; uniform float uBad; varying vec3 vD; void main(){ float c = smoothstep(0.45, 0.0, abs(vD.x)), run = uT * 2.1 - vD.z; float pulse = smoothstep(0.16, 0.0, abs(run - 0.05)) + 0.35 * step(0.0, run);
@@ -170,7 +171,7 @@ export class AnchorMarks {
       const uniforms = { uTime: { value: 0 }, uPower: { value: 1 } }, root = new T.Group();
       const disc = new T.Mesh(flat, additive({ uniforms, depthTest: false, vertexShader: PLAIN, fragmentShader: `uniform float uTime; uniform float uPower; varying vec2 vUv; void main(){ vec2 p = vUv * 2.0 - 1.0; float r = length(p), a = atan(p.y, p.x), beat = fract(uTime * 1.3);
         float ring = smoothstep(0.1, 0.03, abs(r - 0.5)) * ${aim ? 'smoothstep(0.25, 0.32, abs(fract(a * 0.9549 + uTime * 0.7) - 0.5))' : '1.0'}, wave = smoothstep(0.09, 0.0, abs(r - ${aim ? '(0.95 - 0.45 * beat)' : '(0.5 + 0.45 * beat)'})) * (${aim ? 'beat' : '1.0 - beat'}), core = ${aim ? '0.0' : 'smoothstep(0.24, 0.14, r)'};
-        gl_FragColor = vec4(vec3(1.5, 1.65, 1.75) * (ring + wave * 0.8 + core) * uPower, 1.0); }` }));
+        gl_FragColor = vec4(vec3(1.15, 1.25, 1.3) * (ring + wave * 0.7 + core) * uPower, 1.0); }` }));
       disc.position.y = 0.1; disc.scale.setScalar(aim ? 0.85 : 0.78); disc.renderOrder = 6; root.add(disc);
       const pin = new T.Mesh(stone, white); pin.visible = !aim; root.add(pin); root.visible = false; scene.add(root);
       return { root, pin, uniforms };
@@ -183,7 +184,7 @@ export class AnchorMarks {
 
   /** `ends` are the two anchors of the circuit that has just closed; they stay lit while its region fades. */
   show(world, preview, time, ends = []) {
-    const ties = world ? [...world.anchors.slice(-2), ...ends] : [];
+    const ties = world ? [...ends, ...world.anchors.slice(-2).filter((a) => !ends.some((e) => Math.hypot(e.x - a.x, e.z - a.z) < 0.6))] : []; // never two lights on one spot
     this.nodes.forEach((n, i) => {
       const a = ties[i]; n.root.visible = Boolean(a); if (!a) return;
       const left = a.born + world.hold - world.time; // it blinks before it lets go

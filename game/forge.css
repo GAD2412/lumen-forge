@@ -26,8 +26,9 @@ html, body { height: 100%; overflow: hidden; background: #050914; }
 .chain i::after { content: ''; display: block; height: 100%; width: calc(var(--left, 0) * 100%); background: currentColor; }
 .clock { position: absolute; left: 50%; top: .55em; transform: translateX(-50%); text-align: center; }
 .clock b { display: block; font-size: 6.6em; line-height: .95; font-weight: 800; font-variant-numeric: tabular-nums; text-shadow: 0 .04em 0 #0a1024, 0 0 .3em rgba(5, 9, 20, .95); }
+.clock .unit { position: absolute; left: calc(100% + .5em); top: .95em; font-size: 1.5em; font-weight: 600; letter-spacing: .06em; text-shadow: 0 0 .5em #050914, 0 0 .2em #050914; }
 .clock.last b { color: var(--red); animation: beat 1s infinite; }
-.clock .label { position: absolute; right: calc(100% + .9em); top: 1.2em; white-space: nowrap; font-size: 1.05em; color: var(--ivory); text-shadow: 0 0 .5em #050914, 0 0 .2em #050914; }
+.clock .label { position: absolute; right: calc(100% + .9em); top: .95em; white-space: nowrap; font-size: 1.5em; font-weight: 600; letter-spacing: .06em; color: var(--ivory); text-shadow: 0 0 .5em #050914, 0 0 .2em #050914; }
 @keyframes beat { 0% { transform: scale(1.22); } 45%, 100% { transform: scale(1); } }
 .strip { position: absolute; left: 0; right: 0; top: 0; height: .42em; background: rgba(8, 14, 32, .8); }
 .strip i { display: block; height: 100%; transform-origin: left; background: linear-gradient(90deg, var(--cyan), var(--amber)); }
@@ -37,14 +38,15 @@ html, body { height: 100%; overflow: hidden; background: #050914; }
 .hull i.gone { background: rgba(255, 90, 72, .3); box-shadow: none; }
 .hull.low i:not(.gone) { background: var(--red); animation: beat .7s infinite; }
 .relays { display: flex; gap: .5em; }
+.state .label { margin-top: -.5em; text-shadow: 0 0 .5em #050914, 0 0 .2em #050914; }
 .relays canvas { width: 4.4em; height: 4.4em; }
 .boss { position: absolute; left: 50%; bottom: .7em; transform: translateX(-50%); width: 42em; text-align: center; }
 .boss .label { color: #ff8aa8; font-size: 1.25em; text-shadow: 0 0 .4em #050914, 0 0 .2em #050914; }
 .boss div { margin-top: .4em; height: 1.15em; display: flex; gap: .3em; padding: .22em; background: rgba(10, 8, 24, .88); border: .12em solid rgba(255, 90, 120, .75); }
 .boss i { flex: 1; background: linear-gradient(180deg, #ff6a7d, #d8123e); }
 .boss i.gone { background: rgba(255, 255, 255, .07); }
-.hint { position: absolute; left: 50%; bottom: .55em; transform: translateX(-50%); padding: .5em 1.2em; font-size: 1.45em; white-space: nowrap; text-align: center; }
-.boss:not([hidden]) ~ .hint { bottom: 3em; padding: .15em .8em; background: none; border: 0; text-shadow: 0 0 .3em #050914, 0 0 .5em #050914, 0 0 .2em #050914; }
+.hint { position: absolute; left: 50%; bottom: .55em; transform: translateX(-50%); padding: .5em 1.1em; font-size: 1.75em; font-weight: 600; white-space: nowrap; text-align: center; }
+.boss:not([hidden]) ~ .hint { left: .8em; bottom: 3.2em; transform: none; } /* the corner is empty space, so it never lies over a machine */
 .hint em { font-style: normal; color: var(--cyan); }
 .hint i { font-style: normal; color: var(--amber); }
 .hint b { font-weight: 600; color: #ff8a7a; }
@@ -74,8 +76,9 @@ html, body { height: 100%; overflow: hidden; background: #050914; }
 
 /* ---- results ---- */
 .results { position: absolute; inset: 0; padding: 2.7em calc(100% - 45.5em) 0 3.5em; background: linear-gradient(90deg, rgba(5, 9, 22, .93) 0, rgba(5, 9, 22, .86) 34em, transparent 58em); }
+.results .kicker { display: block; margin-bottom: .35em; font-size: 1.5em; line-height: 1; font-weight: 700; letter-spacing: .08em; color: var(--mint); }
 .results h1 { font-size: 7.4em; line-height: .88; font-weight: 800; color: var(--ivory); text-shadow: 0 .045em 0 #b3341f, 0 .09em 0 #0a1024; }
-.results.won h1 { font-size: 6.5em; color: #ffe2a6; text-shadow: 0 .045em 0 #d9780f, 0 .09em 0 #0a1024; }
+.results.won h1 { font-size: 5.6em; color: #ffe2a6; text-shadow: 0 .045em 0 #d9780f, 0 .09em 0 #0a1024; }
 .results p { margin-top: .55em; font-size: 1.65em; color: #c9d6f5; }
 .total { display: flex; align-items: flex-end; gap: 1.6em; margin-top: 1em; }
 .total b { font-size: 6.6em; line-height: .85; font-weight: 800; color: var(--amber); font-variant-numeric: tabular-nums; text-shadow: 0 .05em 0 #0a1024; }

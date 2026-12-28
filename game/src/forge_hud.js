@@ -17,8 +17,8 @@ export class ForgeHud {
       <section class="play" hidden>
         <div class="strip"><i></i></div>
         <div class="score"><span class="label">SCORE</span><b>0</b><div class="chain"><b>×1</b><div><span>COMBO</span><i></i></div></div></div>
-        <div class="clock"><span class="label"></span><b>60</b></div>
-        <div class="state"><div class="hull" role="img"></div><div class="relays"></div></div>
+        <div class="clock"><span class="label"></span><b>60</b><span class="unit">SEC</span></div>
+        <div class="state"><div class="hull" role="img"></div><div class="relays"></div><span class="label">RELAYS</span></div>
         <div class="banner"></div>
         <div class="boss" hidden><span class="label">ECLIPSE — CORRUPTED GUARDIAN</span><div></div></div>
         <div class="hint panel" hidden></div>
@@ -66,7 +66,7 @@ export class ForgeHud {
     this.shownScore += (world.score - this.shownScore) * (1 - Math.exp(-dt * 14)); if (Math.abs(world.score - this.shownScore) < 1) this.shownScore = world.score;
     this.once('score', number(this.shownScore), (v) => { el.score.textContent = v; });
     this.once('time', Math.ceil(left), (v) => { el.time.textContent = v; el.clock.classList.toggle('last', v <= 10); });
-    this.once('phase', world.phase, (v) => { el.phase.textContent = PHASES[v].name; });
+    this.once('phase', world.phase, (v) => { el.phase.textContent = `LEVEL ${v + 1}/${PHASES.length}`; });
     el.strip.style.transform = `scaleX(${(left / RUN_SECONDS).toFixed(4)})`;
     this.once('chain', world.chain, (v) => { el.chain.classList.toggle('on', v > 1); el.chain.classList.toggle('hot', v >= 5); if (v > 1) el.chainN.textContent = `×${v}`; });
     if (world.chain > 1) el.chainBar.style.setProperty('--left', Math.max(0, world.chainClock / CHAIN.window).toFixed(3));
@@ -101,7 +101,7 @@ export class ForgeHud {
     const facts = [[`${Math.floor(r.time)}/${RUN_SECONDS}`, 'Seconds'], [r.captured, 'Captured'], [r.largest, 'Largest capture'], [`×${r.bestChain}`, 'Best combo'], [`${r.relays}/3`, 'Relays'], [r.guardianDown ? 'Broken' : 'Standing', 'ECLIPSE'], [r.hits, 'Hits taken'], [r.ignited ? 'Lit' : 'Dark', 'The star']];
     const goals = [['survive', 'SURVIVE THE FORGE'], ['relays', 'RESTORE ALL RELAYS'], ['flawless', 'PERFECT INTEGRITY']];
     this.el.results.className = `results${won ? ' won' : ''}`;
-    this.el.results.innerHTML = `<h1>${h1}</h1><p>${why}</p>
+    this.el.results.innerHTML = `${won ? '<small class="kicker">GAME OVER — YOU WIN</small>' : ''}<h1>${h1}</h1><p>${why}</p>
       <div class="total"><b>${number(r.score)}</b>${isRecord ? '<span class="new">NEW RECORD</span>' : `<span>Best<br>${number(best)}</span>`}</div>
       <div class="facts">${facts.map(([v, k]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>
       <ul class="goals">${goals.map(([k, t]) => `<li class="${r.goals[k] ? 'done' : ''}" aria-label="${t}: ${r.goals[k] ? 'done' : 'not yet'}">${r.goals[k] ? TICK : CROSS}${t}</li>`).join('')}</ul>

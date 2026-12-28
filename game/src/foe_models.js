@@ -296,16 +296,16 @@ export class FoeCast {
     for (const [id, model] of this.shown) if (!alive.has(id)) { model.root.visible = false; this.idle[model.kind].push(model); this.shown.delete(id); }
   }
 
-  /** A captured machine jolts up where it stands, still bracketed, then is whirled into the middle of the circuit and shrinks to nothing. */
+  /** A captured machine jolts up where it stands, then is whirled into the middle of the circuit and shrinks to nothing. */
   capture(id, x, z) {
     const model = this.shown.get(id); if (!model) return;
-    this.shown.delete(id); this.leaving.push({ model, x, z, t: 0, fromX: model.root.position.x, fromZ: model.root.position.z }); model.ring.material = this.marks.locked; model.ring.visible = true; model.ring.rotation.y = 0; model.ring.scale.setScalar(model.ringSize * 1.3);
+    this.shown.delete(id); this.leaving.push({ model, x, z, t: 0, fromX: model.root.position.x, fromZ: model.root.position.z }); model.ring.visible = false;
   }
 
   updateLeaving(dt) {
     this.leaving = this.leaving.filter((l) => {
       l.t += dt / 0.6; const t = Math.max(0, Math.min(1, (l.t - 0.42) / 0.58)), e = t * t, { root, body, ring } = l.model;
-      if (l.t < 0.42) { const up = l.t / 0.42; body.position.y = 0.55 * Math.sin(up * Math.PI * 0.5); body.rotation.z = 0.3 * Math.sin(up * 34) * (1 - up); body.scale.setScalar(1 + 0.18 * Math.sin(up * Math.PI)); return true; }
+      if (l.t < 0.42) { const up = l.t / 0.42; body.position.y = 0.55 * Math.sin(up * Math.PI * 0.5); body.rotation.z = 0.3 * Math.sin(up * 34) * (1 - up); body.scale.setScalar(1 + 0.28 * Math.sin(up * Math.PI)); return true; }
       ring.visible = false;
       root.position.set(l.fromX + (l.x - l.fromX) * e, 0, l.fromZ + (l.z - l.fromZ) * e); body.position.y = 0.55 + Math.sin(t * Math.PI * 0.6) * 0.6; body.rotation.y += dt * (8 + 26 * t); body.scale.setScalar(Math.max(0.01, (1 + 0.25 * Math.sin(t * Math.PI)) * (1 - e)));
       if (t < 1) return true;
