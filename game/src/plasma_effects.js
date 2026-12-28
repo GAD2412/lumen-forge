@@ -40,11 +40,11 @@ export class PlasmaTrail {
   constructor(scene) {
     this.uniforms = { uTime: { value: 0 }, uPower: { value: 0 } };
     const tint = 'uniform float uTime; uniform float uPower; varying vec3 vD; vec3 hue(){ return mix(vec3(0.1,0.78,1.0), vec3(1.0,0.62,0.2), smoothstep(0.55, 1.0, uPower)); }';
-    this.floor = new Strip(scene, 320, false, `${tint} void main(){ float d = abs(vD.x), life = 1.0 - smoothstep(0.74, 1.0, vD.y);
+    this.floor = new Strip(scene, 460, false, `${tint} void main(){ float d = abs(vD.x), life = 1.0 - smoothstep(0.74, 1.0, vD.y);
       float flow = 0.72 + 0.28 * sin(vD.z * 7.0 - uTime * 19.0) * sin(vD.z * 2.3 + uTime * 5.0), wob = 0.1 * sin(vD.z * 9.0 - uTime * 24.0);
       float core = smoothstep(0.3, 0.05, abs(vD.x + wob)), glow = pow(max(0.0, 1.0 - d), 1.8), flick = mix(1.0, step(0.35, fract(sin(floor(vD.z * 5.0) * 91.7) * 43.1 + uTime * 3.0)), smoothstep(0.7, 0.95, vD.y));
       gl_FragColor = vec4((hue() * glow * (1.25 + 0.5 * uPower) * flow + vec3(1.7,2.1,2.2) * core) * life * flick, 1.0); }`, this.uniforms);
-    this.curtain = new Strip(scene, 320, true, `${tint} void main(){ float up = vD.x * 0.5 + 0.5, life = 1.0 - smoothstep(0.6, 0.95, vD.y); float tongue = 0.6 + 0.4 * sin(vD.z * 5.0 - uTime * 13.0); gl_FragColor = vec4(hue() * pow(max(0.0, 1.0 - up), 2.2) * tongue * life * (0.45 + 0.35 * uPower), 1.0); }`, this.uniforms);
+    this.curtain = new Strip(scene, 460, true, `${tint} void main(){ float up = vD.x * 0.5 + 0.5, life = 1.0 - smoothstep(0.6, 0.95, vD.y); float tongue = 0.6 + 0.4 * sin(vD.z * 5.0 - uTime * 13.0); gl_FragColor = vec4(hue() * pow(max(0.0, 1.0 - up), 2.2) * tongue * life * (0.45 + 0.35 * uPower), 1.0); }`, this.uniforms);
     this.head = { x: 0, z: 0, age: 0, s: 0 }; this.slot = { x: 0, z: 0, age: 0, s: 0 };
   }
 
@@ -52,7 +52,7 @@ export class PlasmaTrail {
     const { trail } = world, n = trail.length;
     this.uniforms.uTime.value = time; this.uniforms.uPower.value += ((world.chain - 1) / 7 - this.uniforms.uPower.value) * 0.1;
     this.head.x = spool.x; this.head.z = spool.z; this.head.s = world.headS;
-    const at = (i) => { if (i >= n) return this.head; const p = trail[i], o = this.slot; o.x = p.x; o.z = p.z; o.s = p.s; o.age = Math.min(1, (world.time - p.born) / TRAIL.life); return o; };
+    const at = (i) => { if (i >= n) return this.head; const p = trail[i], o = this.slot; o.x = p.x; o.z = p.z; o.s = p.s; o.age = Math.min(1, Math.max(0, 1 - (world.trailEnd(p) - world.time) / TRAIL.life)); return o; };
     const count = n > 0 ? n + 1 : 0;
     this.floor.lay(count, at, 0.3); this.curtain.lay(count, at, 0.27);
   }
@@ -112,34 +112,39 @@ export class ShockRings {
   update(dt) { for (const r of this.pool) if (r.m.visible) { r.t += dt / r.life; r.m.material.uniforms.uT.value = Math.min(1, r.t); if (r.t >= 1) r.m.visible = false; } }
 }
 
-/** The closed circuit: the area flashes and a lattice burns inward while the drawn line snaps tight around the catch. */
+/**
+ * The closed circuit: the region fills with mint, a pulse of light runs once round its real boundary, then the line snaps
+ * tight around the catch. Sides drawn by KILO stay cyan; sides lent by the conduits are gold.
+ */
 export class CircuitFlash {
   constructor(scene, n = 4) {
     this.scene = scene;
     this.pool = Array.from({ length: n }, () => {
-      const uniforms = { uT: { value: 1 }, uC: { value: new T.Color() }, uMid: { value: new T.Vector3() } };
+      const uniforms = { uT: { value: 1 }, uC: { value: new T.Color() }, uMid: { value: new T.Vector3() }, uBad: { value: 0 } };
       const fill = new T.Mesh(new T.BufferGeometry(), additive({ uniforms, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }', fragmentShader: `uniform float uT; uniform vec3 uC; uniform vec3 uMid; varying vec3 vP;
         float hex(vec2 p){ p.x *= 1.1547; p.y += mod(floor(p.x), 2.0) * 0.5; p = abs(fract(p) - 0.5); return abs(max(p.x * 1.5 + p.y, p.y * 2.0) - 1.0); }
         void main(){ float r = length(vP.xz - uMid.xy) / uMid.z, front = 1.0 - uT * 1.25; float lattice = smoothstep(0.12, 0.0, hex(vP.xz * 1.9)); float off = (r - front) * 7.0, edge = exp(-off * off); float flash = exp(-uT * 7.0);
-          gl_FragColor = vec4(uC * (flash * 0.26 + lattice * (0.42 * (1.0 - uT)) + edge * 0.4 * (1.0 - uT) + 0.07 * (1.0 - uT)) * (1.0 - smoothstep(0.75, 1.0, uT)), 1.0); }` }));
+          gl_FragColor = vec4(uC * (flash * 0.14 + lattice * (0.26 * (1.0 - uT)) + edge * 0.3 * (1.0 - uT) + 0.16 * (1.0 - uT)) * (1.0 - smoothstep(0.75, 1.0, uT)), 1.0); }` }));
       fill.renderOrder = 1; fill.frustumCulled = false; fill.visible = false; scene.add(fill);
       const holder = new T.Group(); scene.add(holder);
-      const rope = new Strip(holder, 340, false, 'uniform float uT; uniform vec3 uC; varying vec3 vD; void main(){ float c = smoothstep(0.5, 0.0, abs(vD.x)); gl_FragColor = vec4((uC * (1.0 - abs(vD.x)) * 1.5 + vec3(2.0) * c) * (1.0 - uT * uT), 1.0); }', uniforms);
+      const rope = new Strip(holder, 480, false, `uniform float uT; uniform float uBad; varying vec3 vD; void main(){ float c = smoothstep(0.45, 0.0, abs(vD.x)), run = uT * 2.1 - vD.z; float pulse = smoothstep(0.16, 0.0, abs(run - 0.05)) + 0.35 * step(0.0, run);
+        vec3 side = mix(mix(vec3(0.12,0.85,1.1), vec3(1.7,0.95,0.25), step(0.5, vD.y)), vec3(1.6,0.2,0.12), uBad); gl_FragColor = vec4((side * (1.0 - abs(vD.x)) * 1.5 + vec3(1.6) * c * (0.35 + pulse)) * (1.0 - uT * uT), 1.0); }`, uniforms);
       rope.mesh.visible = false; rope.mesh.renderOrder = 4;
       return { uniforms, fill, holder, rope, t: 1, mid: { x: 0, z: 0 } };
     });
     this.next = 0;
   }
 
-  fire(poly, hex, squeeze = true) {
+  /** `lent`: how many of the last corners start a side that a conduit lent. `good` false is a spoiled region. */
+  fire(poly, hex, lent = 0, good = true) {
     const f = this.pool[this.next]; this.next = (this.next + 1) % this.pool.length;
     let x = 0, z = 0; for (const p of poly) { x += p.x; z += p.z; } x /= poly.length; z /= poly.length;
     let reach = 0.5; for (const p of poly) reach = Math.max(reach, Math.hypot(p.x - x, p.z - z));
     const tri = T.ShapeUtils.triangulateShape(poly.map((p) => new T.Vector2(p.x, p.z)), []);
     f.fill.geometry.dispose(); f.fill.geometry = new T.BufferGeometry();
     f.fill.geometry.setAttribute('position', new T.Float32BufferAttribute(poly.flatMap((p) => [p.x, 0.045, p.z]), 3)); f.fill.geometry.setIndex(tri.flat());
-    f.rope.lay(poly.length + 1, (i) => { const p = poly[i % poly.length]; return { x: p.x - x, z: p.z - z, age: 0, s: i }; }, 0.2);
-    f.holder.position.set(x, 0.05, z); f.holder.scale.setScalar(1); f.squeeze = squeeze;
+    f.rope.lay(poly.length + 1, (i) => { const p = poly[i % poly.length]; return { x: p.x - x, z: p.z - z, age: lent > 0 && i >= poly.length - lent ? 1 : 0, s: i / poly.length }; }, 0.24);
+    f.holder.position.set(x, 0.05, z); f.holder.scale.setScalar(1); f.squeeze = good; f.uniforms.uBad.value = good ? 0 : 1;
     f.uniforms.uC.value.set(hex); f.uniforms.uMid.value.set(x, z, reach); f.t = 0; f.fill.visible = true;
     return { x, z, reach };
   }
@@ -147,10 +152,46 @@ export class CircuitFlash {
   update(dt) {
     for (const f of this.pool) {
       if (!f.fill.visible) continue;
-      f.t += dt / 0.72; f.uniforms.uT.value = Math.min(1, f.t);
-      if (f.squeeze) f.holder.scale.setScalar(Math.max(0.12, 1 - 0.88 * Math.min(1, f.t * 1.7) ** 2.2));
+      f.t += dt / 0.95; f.uniforms.uT.value = Math.min(1, f.t);
+      if (f.squeeze) f.holder.scale.setScalar(1 - 0.88 * Math.max(0, Math.min(1, (f.t - 0.5) * 2.4)) ** 2);
       if (f.t >= 1) f.fill.visible = f.rope.mesh.visible = false;
     }
+  }
+}
+
+/**
+ * White nodes. A solid one with a pin stands where the line is tied to a live conduit; the dashed one is where crossing
+ * now would close a catch, with a dotted line to it from KILO.
+ */
+export class AnchorMarks {
+  constructor(scene, n = 4) {
+    const flat = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), stone = new T.OctahedronGeometry(0.17, 0).scale(1, 1.5, 1), white = new T.MeshBasicMaterial({ color: new T.Color(1.9, 2.0, 2.1) });
+    const node = (aim) => {
+      const uniforms = { uTime: { value: 0 }, uPower: { value: 1 } }, root = new T.Group();
+      const disc = new T.Mesh(flat, additive({ uniforms, depthTest: false, vertexShader: PLAIN, fragmentShader: `uniform float uTime; uniform float uPower; varying vec2 vUv; void main(){ vec2 p = vUv * 2.0 - 1.0; float r = length(p), a = atan(p.y, p.x), beat = fract(uTime * 1.3);
+        float ring = smoothstep(0.1, 0.03, abs(r - 0.5)) * ${aim ? 'smoothstep(0.25, 0.32, abs(fract(a * 0.9549 + uTime * 0.7) - 0.5))' : '1.0'}, wave = smoothstep(0.09, 0.0, abs(r - ${aim ? '(0.95 - 0.45 * beat)' : '(0.5 + 0.45 * beat)'})) * (${aim ? 'beat' : '1.0 - beat'}), core = ${aim ? '0.0' : 'smoothstep(0.24, 0.14, r)'};
+        gl_FragColor = vec4(vec3(1.5, 1.65, 1.75) * (ring + wave * 0.8 + core) * uPower, 1.0); }` }));
+      disc.position.y = 0.1; disc.scale.setScalar(aim ? 0.85 : 0.78); disc.renderOrder = 6; root.add(disc);
+      const pin = new T.Mesh(stone, white); pin.visible = !aim; root.add(pin); root.visible = false; scene.add(root);
+      return { root, pin, uniforms };
+    };
+    this.nodes = Array.from({ length: n }, () => node(false)); this.target = node(true);
+    this.dots = { value: 1 };
+    this.link = new T.Mesh(new T.PlaneGeometry(1, 0.13).rotateX(-Math.PI / 2).translate(0.5, 0, 0), additive({ uniforms: { uLong: this.dots, uTime: this.target.uniforms.uTime }, depthTest: false, vertexShader: PLAIN, fragmentShader: 'uniform float uLong; uniform float uTime; varying vec2 vUv; void main(){ float dot = smoothstep(0.32, 0.24, abs(fract(vUv.x * uLong * 2.4 - uTime * 2.6) - 0.5)); gl_FragColor = vec4(vec3(1.1, 1.5, 1.5) * dot, 1.0); }' }));
+    this.link.position.y = 0.1; this.link.renderOrder = 6; this.link.visible = false; scene.add(this.link);
+  }
+
+  /** `ends` are the two anchors of the circuit that has just closed; they stay lit while its region fades. */
+  show(world, preview, time, ends = []) {
+    const ties = world ? [...world.anchors.slice(-2), ...ends] : [];
+    this.nodes.forEach((n, i) => {
+      const a = ties[i]; n.root.visible = Boolean(a); if (!a) return;
+      const left = a.born + world.hold - world.time; // it blinks before it lets go
+      n.root.position.set(a.x, 0, a.z); n.uniforms.uTime.value = time; n.uniforms.uPower.value = left < 1.4 ? 0.25 + 0.75 * Math.abs(Math.sin(time * 11)) : 1; n.pin.position.y = 0.62 + 0.07 * Math.sin(time * 5); n.pin.rotation.y = time * 2.4;
+    });
+    const { target, link } = this; target.root.visible = link.visible = Boolean(preview); if (!preview) return;
+    const { x, z } = world.kilo, dx = preview.x - x, dz = preview.z - z, d = Math.hypot(dx, dz);
+    target.root.position.set(preview.x, 0, preview.z); target.uniforms.uTime.value = time; link.position.x = x; link.position.z = z; link.rotation.y = -Math.atan2(dz, dx); link.scale.x = d; this.dots.value = d;
   }
 }
 

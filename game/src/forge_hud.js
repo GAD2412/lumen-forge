@@ -1,5 +1,5 @@
 // Everything written on the screen: title, score, clock, combo, relays, guardian bar, hints and the results.
-import { CHAIN, ECLIPSE, PHASES, PLAYER, RUN_SECONDS } from './forge_rules.js';
+import { CHAIN, ECLIPSE, PHASES, PLAYER, RELAY, RUN_SECONDS } from './forge_rules.js';
 import { drawRelayIcon } from './celestial_forge.js';
 
 const ARROW = (turn) => `<i><svg viewBox="0 0 20 20" style="rotate:${turn}deg"><path d="M10 3l8 12H2z"/></svg></i>`;
@@ -55,10 +55,10 @@ export class ForgeHud {
   once(key, value, write) { if (this.seen[key] !== value) { this.seen[key] = value; write(value); } }
 
   drawIcon(i, cells, live) {
-    const g = this.icons[i].getContext('2d'), tint = live ? '#62f5b1' : '#ffba45'; g.clearRect(0, 0, 128, 128); g.save(); g.translate(64, 64);
-    g.fillStyle = live ? '#0c3b34' : 'rgba(12,19,42,.92)'; g.beginPath(); g.arc(0, 0, 46, 0, 7); g.fill(); g.lineWidth = 11;
-    for (let k = 0; k < 3; k += 1) { const a = -Math.PI / 2 + (k / 3) * Math.PI * 2; g.strokeStyle = k < cells || live ? tint : 'rgba(255,186,69,.28)'; g.beginPath(); g.arc(0, 0, 54, a + 0.1, a + (Math.PI * 2) / 3 - 0.1); g.stroke(); }
-    g.fillStyle = g.strokeStyle = live ? tint : cells ? tint : '#c08a3a'; drawRelayIcon(g, i, 25); g.restore();
+    const g = this.icons[i].getContext('2d'), n = RELAY.cells; g.clearRect(0, 0, 128, 128); g.save(); g.translate(64, 64);
+    g.fillStyle = live ? '#ffc24d' : 'rgba(12,19,42,.92)'; g.beginPath(); g.arc(0, 0, 46, 0, 7); g.fill(); g.lineWidth = 11;
+    for (let k = 0; k < n; k += 1) { const a = -Math.PI / 2 + (k / n) * Math.PI * 2; g.strokeStyle = k < cells || live ? '#ffc24d' : 'rgba(160,185,235,.38)'; g.beginPath(); g.arc(0, 0, 55, a + 0.09, a + (Math.PI * 2) / n - 0.09); g.stroke(); }
+    g.fillStyle = g.strokeStyle = live ? '#3a1c02' : '#c9d8f5'; drawRelayIcon(g, i, 25); g.restore();
   }
 
   update(dt, world, hint) {
@@ -91,9 +91,9 @@ export class ForgeHud {
   }
 
   banner(text, small, color) { this.el.banner.innerHTML = `${text}${small ? `<small>${small}</small>` : ''}`; this.el.banner.style.color = color ?? ''; this.motions.set(this.el.banner, { t: 0, life: 1.7, rise: false }); }
-  pop(text, at, color, size = 1) {
+  pop(text, at, color, size = 1, small = '') {
     // While a banner is up its band is taken: anything that would land there appears just under it.
-    const busy = this.motions.has(this.el.banner), low = innerHeight * 0.4, y = busy && at.y < low ? low : Math.max(innerHeight * 0.19, at.y), p = this.pops[this.nextPop]; this.nextPop = (this.nextPop + 1) % this.pops.length; p.textContent = text; p.style.color = color; p.style.fontSize = `${2.5 * size}em`; p.style.left = `${Math.max(90, Math.min(innerWidth - 90, at.x))}px`; p.style.top = `${y}px`; this.motions.set(p, { t: 0, life: 0.95, rise: true }); }
+    const busy = this.motions.has(this.el.banner), low = innerHeight * 0.27, clear = busy && at.y < low ? low : Math.max(innerHeight * 0.19, at.y), taken = this.pops.filter((o) => this.motions.has(o) && Math.abs(o.at.x - at.x) < innerWidth * 0.16 && Math.abs(o.at.y - clear) < innerHeight * 0.1), y = taken.length ? Math.max(...taken.map((o) => o.at.y)) + innerHeight * 0.1 : clear, p = this.pops[this.nextPop]; p.at = { x: at.x, y }; this.nextPop = (this.nextPop + 1) % this.pops.length; p.textContent = text; if (small) p.append(Object.assign(document.createElement('small'), { textContent: small })); p.style.color = color; p.style.fontSize = `${2.5 * size}em`; p.style.left = `${Math.max(90, Math.min(innerWidth - 90, at.x))}px`; p.style.top = `${y}px`; this.motions.set(p, { t: 0, life: 1.1, rise: true }); }
 
   results(r, best, isRecord) {
     const won = r.survived, h1 = won ? (r.ignited ? 'STAR<br>REIGNITED' : 'FORGE<br>HELD') : 'GAME<br>OVER';

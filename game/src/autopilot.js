@@ -1,15 +1,17 @@
 // A pilot that plays by the same rules as a person: it only holds arrow directions. Tests use it to look for exploits
 // and unfair moments, and the ?shot= scenes use it so every screenshot is a real run.
 // It imagines flying each circle worth drawing, counts who would be inside and who would be in the way, and flies the best.
-import { ARENA_RADIUS, ECLIPSE, FOES, PLAYER, RELAY, SPAWN, STINGER, WISP } from './forge_rules.js';
+import { ARENA_RADIUS, CONDUIT, ECLIPSE, FOES, PLAYER, RELAY, SPAWN, STINGER, WISP } from './forge_rules.js';
 import { mineArmed } from './foe_minds.js';
+import { crossSegments, insidePolygon } from './loop_geometry.js';
 
-const TAU = Math.PI * 2;
+const TAU = Math.PI * 2, STAR = { x: 0, z: 0 };
 
 export const SKILL = {
-  novice: { think: 0.5, wobble: 0.8, fear: 0.35, radii: [2.3, 3], goals: 0.4, blur: 0.9 },
-  regular: { think: 0.26, wobble: 0.4, fear: 0.8, radii: [1.7, 2.2, 2.8], goals: 1, blur: 0.4 },
-  expert: { think: 0.1, wobble: 0.1, fear: 1.3, radii: [1.35, 1.7, 2.2, 2.8, 3.4], goals: 1.7, blur: 0 },
+  // `conduits`: whether it plans to close on live conduits or only happens to.
+  novice: { think: 0.5, wobble: 0.8, fear: 0.35, radii: [2.3, 3], goals: 0.4, blur: 0.9, conduits: false },
+  regular: { think: 0.26, wobble: 0.4, fear: 0.8, radii: [1.7, 2.2, 2.8], goals: 1, blur: 0.4, conduits: true },
+  expert: { think: 0.1, wobble: 0.1, fear: 1.3, radii: [1.35, 1.7, 2.2, 2.8, 3.4], goals: 1.7, blur: 0, conduits: true },
 };
 
 export class Autopilot {
@@ -64,7 +66,8 @@ export class Autopilot {
     };
     if (this.plan) { consider(this.plan); if (best) best.worth += Math.abs(best.worth) * 0.15 + 15; } // finish what was begun
     const base = { turned: 0, angle: null, circuits: world.stats.circuits, severed: world.stats.severed };
-    for (const s of spots) for (const radius of this.skill.radii) for (const spin of [1, -1]) consider({ ...base, x: s.x, z: s.z, radius, spin });
+    const g = world.guardian, sweep = g && this.skill.conduits ? [ECLIPSE.perch * Math.sin(Math.PI / 3) + 0.25] : []; // wide enough to cross the conduits beside it
+    for (const s of spots) for (const radius of g && s.x === g.x ? [...this.skill.radii, ...sweep] : this.skill.radii) for (const spin of [1, -1]) consider({ ...base, x: s.x, z: s.z, radius, spin });
     this.plan = best ?? { ...base, x: 0, z: 0, radius: 4, spin: 1, worth: 0 };
   }
 
@@ -73,11 +76,19 @@ export class Autopilot {
     const dt = 0.07;
     const k = { x: world.kilo.x, z: world.kilo.z };
     const g = world.guardian;
-    let turned = plan.turned, angle = Math.atan2(k.z - plan.z, k.x - plan.x), t = 0, risk = 0;
+    let turned = plan.turned, angle = Math.atan2(k.z - plan.z, k.x - plan.x), t = 0, risk = 0, early = -Infinity;
+    const wires = this.skill.conduits && world.options.conduits ? world.relays.filter((r) => r.live) : [], path = [], ties = world.anchors.map((a) => ({ ...a, at: -1 }));
     while (turned < TAU * 1.02 && t < 3.9) {
       const h = heading(k, plan);
+      const from = { x: k.x, z: k.z };
       k.x += h.x * PLAYER.speed * dt; k.z += h.z * PLAYER.speed * dt;
       t += dt;
+      path.push({ x: k.x, z: k.z });
+      for (const r of wires) {
+        if (!crossSegments(from, k, STAR, r)) continue;
+        for (const tie of ties) early = Math.max(early, (this.region(world, tie, path, k, r, t) - risk * this.skill.fear) / (t + 0.4));
+        ties.push({ relay: r.index, x: k.x, z: k.z, at: path.length - 1 });
+      }
       const a = Math.atan2(k.z - plan.z, k.x - plan.x);
       if (Math.hypot(k.x - plan.x, k.z - plan.z) < plan.radius * 1.4) turned = Math.max(0, turned + wrap(a - angle) * plan.spin);
       angle = a;
@@ -89,12 +100,35 @@ export class Autopilot {
         if (d < 0.45) risk += soon * (0.45 - d) * 260;
       }
       if (g) {
-        if (Math.hypot(g.x - k.x, g.z - k.z) < ECLIPSE.radius + 0.7) risk += soon * 120;
+        if (Math.hypot(g.x - k.x, g.z - k.z) < ECLIPSE.radius + 0.7) risk += soon * 40; // solid, so a detour and not a wound
         const strikeIn = g.state === 'charge' ? ECLIPSE.telegraph - g.clock : g.state === 'strike' ? 0 : 9;
         if (t > strikeIn - 0.1 && t < strikeIn + ECLIPSE.strike + 0.1 && underMark(g, k)) risk += 160;
       }
     }
-    return (this.gain(world, plan, t) - risk * this.skill.fear) / (t + 0.4);
+    return Math.max(early, (this.gain(world, plan, t) - risk * this.skill.fear) / (t + 0.4));
+  }
+
+  /** What closing on `relay`'s conduit from the anchor `tie` would be worth, `t` seconds from now. */
+  region(world, tie, path, k, relay, t) {
+    const poly = [{ x: tie.x, z: tie.z }], goals = this.skill.goals, g = world.guardian;
+    if (tie.at < 0) for (let i = 0; i < world.trail.length; i += 3) if (world.trail[i].s > tie.s) poly.push(world.trail[i]);
+    for (let i = Math.max(0, tie.at); i < path.length; i += 1) poly.push(path[i]);
+    if (tie.relay !== relay.index) poly.push(STAR);
+    let caught = 0, base = 0;
+    for (const f of world.foes) {
+      const glide = Math.min(t, 1.2) * 0.7;
+      if (!insidePolygon(poly, f.x + f.vx * glide, f.z + f.vz * glide)) continue;
+      if (f.kind === 'mine') return 0;
+      if (f.kind === 'wisp' && !openAt(f, t)) continue;
+      caught += 1; base += FOES[f.kind].score;
+    }
+    const { options } = world, power = options.power ? CONDUIT.power[tie.relay === relay.index ? 1 : 2] : 1;
+    let gain = base * power * (1 + 0.12 * Math.min(5, Math.max(0, caught - 1))) * Math.sqrt(world.chain);
+    const dormant = caught > 0 && options.feed ? world.relays.find((r) => !r.live) : null;
+    if (dormant) gain += goals * 380 * Math.min(caught, RELAY.cells - dormant.cells);
+    if (g && g.state === 'open' && t < openLeft(world, g) && insidePolygon(poly, g.x, g.z)) gain += goals * 1300 * CONDUIT.strike;
+    if (world.ignitable && insidePolygon(poly, 0, 0)) gain += 5000;
+    return gain;
   }
 
   /** What the finished circle would be worth `t` seconds from now. */
@@ -111,8 +145,7 @@ export class Autopilot {
     let gain = base * (1 + 0.12 * Math.min(5, Math.max(0, caught - 1))) * Math.sqrt(world.chain);
     if (caught > 0) for (const r of world.relays) if (!r.live && Math.hypot(r.x - plan.x, r.z - plan.z) < reach) gain += goals * 380 * Math.min(caught, RELAY.cells - r.cells);
     if (g && Math.hypot(g.x - plan.x, g.z - plan.z) < reach) {
-      const left = ECLIPSE.open + ECLIPSE.openPerRelay * world.relaysLive - g.clock;
-      if (g.state === 'open' && t < left) gain += goals * 1300;
+      if (g.state === 'open' && t < openLeft(world, g)) gain += goals * 1300;
       else if (g.state === 'strike' || (g.state === 'charge' && t > ECLIPSE.telegraph - g.clock + ECLIPSE.strike)) gain += goals * 900;
     }
     if (world.ignitable && Math.hypot(plan.x, plan.z) < reach) gain += 5000;
@@ -144,6 +177,8 @@ function heading(k, p) {
   const x = -nz * p.spin - nx * pull, z = nx * p.spin - nz * pull, m = Math.hypot(x, z) || 1;
   return { x: x / m, z: z / m };
 }
+
+const openLeft = (world, g) => ECLIPSE.open + ECLIPSE.openPerRelay * world.relaysLive - g.clock;
 
 function openAt(wisp, t) {
   return wisp.state === 'shut' ? t > WISP.shut - wisp.clock + 0.1 : t < WISP.open - wisp.clock - 0.1;

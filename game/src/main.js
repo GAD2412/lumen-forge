@@ -62,36 +62,49 @@ export class LumenForge {
 
   // ---- the run -----------------------------------------------------------------------------------------------
 
-  /** The one line of advice that matters most at this moment, until the player has shown they know it. */
+  /** The next objective in a few words. Each lesson is said only until the player has done it once. */
   advice() {
     const w = this.world, s = w.stats;
     if (!this.running) return 'Hold an <em>arrow key</em> to begin';
     if (w.over) return '';
-    if (w.ignitable) return 'The star is open. <em>Circle it</em> to reignite it';
-    if (w.guardian) return w.guardian.state === 'open' && !w.guardianDown ? 'Its core is open. <em>Circle ECLIPSE</em>' : '';
-    if (s.circuits === 0) return 'Draw a <em>closed loop</em> round the machines';
-    if (w.relaysLive === 0 && w.time < 40) return 'Loop a <em>relay and machines together</em> to restore it';
-    if (w.relaysLive > 0 && s.wireCircuits === 0) return 'The wire is live. <em>Cross it twice</em> to close a loop';
-    return '';
+    if (w.ignited) return 'The star burns. Every catch <em>×2</em>';
+    if (w.ignitable) return '<em>Circle the star</em> to ignite it';
+    if (w.guardian) return w.guardian.state === 'open' ? 'Core open. <em>Circle ECLIPSE</em>' : 'Leave the <b>red marks</b>';
+    if (s.circuits === 0) return 'Draw a <em>loop</em> round the scarabs';
+    if (w.relaysLive === 0) return 'Loop scarabs <em>and a relay</em> together';
+    if (s.living === 0) return w.anchors.length > 0 ? 'Tied. Cross <i>gold</i> again to <em>close</em>' : 'Cross the <i>gold conduit</i>';
+    return w.relaysLive < 3 ? `Restore the relays <em>${w.relaysLive}/3</em>` : 'All relays live. <em>Chain circuits</em>';
   }
 
   hear(e) {
     const { sound, hud, view, world } = this, at = () => view.project(e.x, 1.4, e.z);
     switch (e.type) {
-      case 'circuit': { const n = e.caught.length; if (n === 0) { sound.cue('close'); break; } sound.cue('capture', n); if (e.chain > 1) sound.cue('chain', e.chain); const mid = e.caught.reduce((m, c) => ({ x: m.x + c.x / n, z: m.z + c.z / n }), { x: 0, z: 0 }); hud.pop(`+${e.points.toLocaleString('en-US')}`, view.project(mid.x, 1.2, mid.z), e.chain >= 5 ? '#ffc65c' : '#8df1ff', 1 + Math.min(0.9, e.points / 5000)); if (n >= 4) this.slow = 0.055; break; }
-      case 'award': if (e.label === 'RELAY RESTORED') hud.pop(`+${e.points.toLocaleString('en-US')}`, view.project(e.x, 2.6, e.z), '#8dffc9', 1.35); break;
-      case 'relay': hud.banner('RELAY RESTORED', e.live === 3 ? '+3,000. All three wires are live, the star core is exposed' : 'Its wire is live. One integrity segment mended', '#8dffc9'); this.slow = 0.07; hud.say(`Relay restored. ${e.live} of 3.`); break;
+      case 'circuit': {
+        const n = e.caught.length, living = e.via.length > 0; if (living) sound.cue('living', e.run);
+        if (n === 0) { sound.cue('close'); break; }
+        sound.cue('capture', n); if (e.chain > 1) sound.cue('chain', e.chain);
+        const count = `${n} CAUGHT`, xs = e.poly.map((p) => p.x), zs = e.poly.map((p) => p.z), midX = (Math.min(...xs) + Math.max(...xs)) / 2;
+        // The number stands just off the region, above or below it, on the side away from KILO: it never covers him or the catch.
+        const above = view.project(midX, 0, Math.min(...zs)), below = view.project(midX, 0, Math.max(...zs)), kilo = at(), far = (p) => Math.hypot(p.x - kilo.x, p.y - kilo.y);
+        above.y -= innerHeight * 0.07; below.y += innerHeight * 0.05; const spot = above.y > innerHeight * 0.26 && (below.y > innerHeight * 0.82 || far(above) > far(below)) ? above : { x: below.x, y: Math.min(innerHeight * 0.82, below.y) };
+        hud.pop(`+${e.points.toLocaleString('en-US')}`, spot, living ? '#ffd27a' : '#a9f6ff', 1 + Math.min(0.8, e.points / 6000), living ? `LIVING CIRCUIT ×${e.power}` : count);
+        if (n >= 4 || living) this.slow = 0.055; break;
+      }
+      case 'relay': hud.banner(`RELAY ${e.live}/3`, e.live === 3 ? '+4,500. All conduits live' : '+1,500. Its conduit is live', '#ffd27a'); this.slow = 0.07; hud.say(`Relay restored. ${e.live} of 3.`); break;
       case 'charge_relay': sound.cue('feed', e.cells); break;
-      case 'phase': sound.play(e.index); if (e.index < 4) hud.banner(e.name, ['', 'Stingers dash along the marked line', 'Severs cut your trail. Mines spoil a loop', 'Wisps can be caught while their shield is open'][e.index]); break;
-      case 'guardian': sound.cue('guardian'); hud.banner('ECLIPSE', 'Dodge the strike, then circle its open core', '#ff8aa8'); hud.say('Eclipse, the corrupted guardian, has arrived.'); break;
-      case 'guardianHit': sound.cue('guardianHit'); if (world.guardian) hud.pop('HIT', at(), '#ff9db8', 1.3); this.slow = 0.07; break;
-      case 'guardianDown': sound.cue('guardianDown'); hud.banner('ECLIPSE BROKEN', world.relaysLive === 3 ? '+4,000. Circle the star to ignite it' : '+4,000. Restore the relays to open the star', '#ffc65c'); this.slow = 0.14; break;
-      case 'ignite': sound.cue('ignite'); hud.banner('STAR REIGNITED', '+5,000. Every capture now scores double', '#ffdf9a'); this.slow = 0.16; break;
+      case 'phase': sound.play(e.index); if (e.index < 4) hud.banner(e.name, ['', 'Stingers dash along the red lane', 'Severs cut the line. Mines spoil a loop', 'Catch wisps while the shield is open'][e.index]); break;
+      case 'guardian': sound.cue('guardian'); hud.banner('ECLIPSE', 'Dodge, then circle its open core', '#ff8aa8'); hud.say('Eclipse, the corrupted guardian, has arrived.'); break;
+      case 'guardianHit': sound.cue('guardianHit'); if (world.guardian && world.guardian.state !== 'arrive') hud.pop(`−${e.amount}`, at(), '#ff9db8', 1.4, 'ECLIPSE HIT'); this.slow = 0.07; break;
+      case 'guardianDown': sound.cue('guardianDown'); hud.banner('ECLIPSE BROKEN', world.relaysLive === 3 ? 'Circle the star to ignite it' : 'Restore the relays to open the star', '#ffc65c'); this.slow = 0.14; break;
+      case 'ignite': sound.cue('ignite'); hud.banner('STAR REIGNITED', '+10,000. Every catch scores double', '#ffdf9a'); this.slow = 0.16; break;
       case 'hurt': sound.cue('hurt'); hud.hurt(); this.slow = 0.08; hud.say(`Hit. Integrity ${e.left}.`); break;
       case 'tick': sound.cue('tick', e.left); break;
-      case 'spoiled': sound.cue('spoiled'); hud.pop('MINE', at(), '#ff7a62', 1.1); break;
+      case 'spoiled': sound.cue('spoiled'); hud.pop('SPOILED', at(), '#ff7a62', 1, 'MINE INSIDE'); break;
+      case 'idle': hud.pop('EMPTY', at(), '#c9d8f5', 0.8, 'BRING MACHINES'); break;
+      case 'late': sound.cue('late'); hud.pop('TOO LATE', at(), '#c9d8f5', 0.8, 'THE LINE FADED'); break;
+      case 'exposed': sound.cue('exposed'); hud.pop('CORE OPEN', view.project(e.x, 3.6, e.z), '#ffe2a6', 1); break;
       case 'deflect': sound.cue('deflect'); hud.pop('SHIELDED', at(), '#cdb8ff', 0.85); break;
-      case 'warn': case 'sever': case 'dash': case 'shield': case 'charge': case 'strike': case 'exposed': case 'chainLost': case 'tether': sound.cue(e.type); break;
+      case 'warn': case 'sever': case 'dash': case 'shield': case 'charge': case 'strike': case 'chainLost': case 'anchor': case 'anchorLost': sound.cue(e.type); break;
       default:
     }
   }

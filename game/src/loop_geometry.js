@@ -30,11 +30,16 @@ export function insidePolygon(poly, x, z) {
   return inside;
 }
 
-export function distanceToSegment(x, z, a, b) {
+export function nearestOnSegment(x, z, a, b) {
   const dx = b.x - a.x, dz = b.z - a.z;
   const len = dx * dx + dz * dz;
   const t = len < 1e-12 ? 0 : Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / len));
-  return Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
+  return { x: a.x + dx * t, z: a.z + dz * t };
+}
+
+export function distanceToSegment(x, z, a, b) {
+  const p = nearestOnSegment(x, z, a, b);
+  return Math.hypot(x - p.x, z - p.z);
 }
 
 /** Inside, or so close to the edge that the drawn line covers it: `slack` world units of benefit of the doubt. */

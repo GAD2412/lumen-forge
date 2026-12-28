@@ -8,7 +8,7 @@ const RUNS = Number(process.argv[2] ?? 60);
 
 const PILOTS = {
   idle: () => ({ decide: () => ({ x: 0, z: 0 }) }),
-  // The exploits worth fearing: circling the rim, and circling the star on the live wires.
+  // The exploits worth fearing: circling the rim, and circling the star over the conduits.
   rim: () => ({ decide: (w) => orbit(w, 8.4) }),
   hub: () => ({ decide: (w) => orbit(w, 3.6) }),
   tiny: () => ({ decide: (w) => orbit({ kilo: { x: w.kilo.x, z: w.kilo.z - 4 } }, 1.3) }),
@@ -46,7 +46,7 @@ function row(name, make, options) {
     secs: mean(get((w) => w.time)).toFixed(0), survive: share((w) => w.survived), hits: mean(get((w) => w.stats.hits)).toFixed(1),
     first: firsts.length ? pct(firsts, 0.5).toFixed(1) : '-', caught: mean(get((w) => w.stats.captured)).toFixed(0), chain: mean(get((w) => w.stats.bestChain)).toFixed(1),
     relays: mean(get((w) => w.relaysLive)).toFixed(1), 'all 3': share((w) => w.relaysLive === 3), boss: share((w) => w.guardianDown), ignite: share((w) => w.ignited),
-    wire: `${Math.round(100 * mean(get((w) => w.stats.wireCircuits / Math.max(1, w.stats.circuits))))}%`,
+    living: `${Math.round(100 * mean(get((w) => w.stats.living / Math.max(1, w.stats.circuits))))}%`,
   };
 }
 
@@ -62,9 +62,9 @@ if (!isMainThread && workerData?.name) parentPort.postMessage(row(workerData.nam
 else if (import.meta.url === `file://${encodeURI(process.argv[1])}`) {
   const [all, plain] = await Promise.all([
     Promise.all(Object.keys(PILOTS).map((name) => inWorker(name))),
-    Promise.all(['regular', 'expert'].map((name) => inWorker(name, { liveWires: false }))),
+    Promise.all(['regular', 'expert'].map((name) => inWorker(name, { conduits: false }))),
   ]);
   console.table(all);
-  console.log('Same pilots with the live wires switched off (plain lasso):');
+  console.log('Same pilots with the Living Circuit switched off:');
   console.table(plain);
 }

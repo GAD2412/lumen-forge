@@ -1,13 +1,14 @@
 // The whole 60-second game as pure rules: no rendering, no DOM, no clock of its own. Same seed + same input = same run.
-import { ARENA_RADIUS, CHAIN, ECLIPSE, FOES, GROUP_BONUS, MINE, PHASES, PLAYER, RELAY, REWARD, RUN_SECONDS, SPAWN, TRAIL } from './forge_rules.js';
-import { closeLoop, crossSegments, encloses, findTrailCrossing, polygonArea } from './loop_geometry.js';
-import { inStrike, keepOnFloor, makeFoe, mineArmed, moveFoe, moveGuardian, moveSwarms } from './foe_minds.js';
+import { ARENA_RADIUS, CHAIN, CONDUIT, DIRECTOR, ECLIPSE, FOES, GROUP_BONUS, MINE, PHASES, PLAYER, RELAY, REWARD, RUN_SECONDS, SPAWN, TRAIL } from './forge_rules.js';
+import { closeLoop, crossSegments, encloses, findTrailCrossing, nearestOnSegment, polygonArea } from './loop_geometry.js';
+import { inStrike, keepOnFloor, makeFoe, mineArmed, moveFoe, moveGuardian, moveSwarms, perchPoint } from './foe_minds.js';
 
 const STAR = { x: 0, z: 0 };
 
 export class ForgeWorld {
   constructor(seed = 1, options = {}) {
-    this.options = { liveWires: true, ...options };
+    // Each part of the Living Circuit can be switched off, to measure what it is worth.
+    this.options = { conduits: true, hold: true, power: true, feed: true, ...options };
     this.reset(seed);
   }
 
@@ -21,7 +22,8 @@ export class ForgeWorld {
     this.kilo = { x: PLAYER.start.x, z: PLAYER.start.z, vx: 0, vz: 0, radius: PLAYER.radius, integrity: PLAYER.integrity, mercy: 0 };
     this.trail = [];
     this.headS = 0;
-    this.tether = null;
+    this.faded = []; // line that ran out a moment ago, so a loop that comes back too late can be explained
+    this.anchors = []; // where the trail crosses live conduits, oldest first
     this.foes = [];
     this.swarms = [];
     this.relays = RELAY.angles.map((a, i) => ({ index: i, x: Math.cos(a) * RELAY.orbit, z: Math.sin(a) * RELAY.orbit, cells: 0, live: false, liveAt: 0 }));
@@ -32,11 +34,11 @@ export class ForgeWorld {
     this.chain = 1;
     this.chainClock = 0;
     this.score = 0;
-    this.spawnClock = 2.4;
+    this.spawnClock = 1.5;
     this.countdown = 10;
-    this.stats = { captured: 0, largest: 0, bestChain: 1, circuits: 0, wireCircuits: 0, hits: 0, severed: 0, spoiled: 0, firstCapture: null, byKind: {} };
+    this.stats = { captured: 0, largest: 0, bestChain: 1, circuits: 0, living: 0, livingRun: 0, bestLivingRun: 0, hits: 0, severed: 0, spoiled: 0, firstCapture: null, byKind: {} };
     this.tally = { captures: 0, relays: 0, guardian: 0, ignition: 0, survive: 0, flawless: 0 };
-    this.addSwarm(0, -0.2, 4, SPAWN.warp);
+    this.addSwarm(0, -0.2, 4, SPAWN.warp, SPAWN.doze);
     this.pushTrailPoint(this.kilo.x, this.kilo.z);
   }
 
@@ -92,14 +94,15 @@ export class ForgeWorld {
     k.vz += ((iz / m) * PLAYER.speed - k.vz) * ease;
     const from = { x: k.x, z: k.z };
     k.x += k.vx * dt; k.z += k.vz * dt;
-    keepOnFloor(this, k);
+    keepOnFloor(this, k, dt);
     k.mercy = Math.max(0, k.mercy - dt);
-    while (this.trail.length > 0 && this.time - this.trail[0].born > TRAIL.life) this.trail.shift();
+    this.fadeTrail();
     const to = { x: k.x, z: k.z };
     const moved = Math.hypot(to.x - from.x, to.z - from.z);
     if (moved < 1e-7) return;
     this.headS += moved;
-    if (!this.closeOwnTrail(from, to)) this.closeOnLiveWire(from, to);
+    if (!this.crossOwnTrail(from, to)) this.crossConduits(from, to);
+    if (this.faded.length > 1) this.crossFaded(from, to);
     const last = this.trail[this.trail.length - 1];
     if (!last || Math.hypot(to.x - last.x, to.z - last.z) >= TRAIL.sample) this.pushTrailPoint(to.x, to.z);
   }
@@ -108,58 +111,121 @@ export class ForgeWorld {
 
   restartTrail(x, z) {
     this.trail.length = 0;
-    this.tether = null;
+    this.faded.length = 0;
+    this.anchors.length = 0;
     this.pushTrailPoint(x, z);
   }
 
-  closeOwnTrail(from, to) {
-    const hit = findTrailCrossing(this.trail, from, to, this.headS, TRAIL.neck);
-    if (!hit) return false;
-    const poly = closeLoop(this.trail, hit);
-    if (polygonArea(poly) < TRAIL.minArea) return false;
-    this.restartTrail(hit.x, hit.z);
-    this.completeCircuit(poly, hit, false);
-    return true;
+  get hold() { return this.options.hold ? CONDUIT.hold : TRAIL.life; }
+
+  /** When a point of the line will be gone. Line drawn since an anchor lives as long as that anchor does. */
+  trailEnd(point) {
+    let end = point.born + TRAIL.life;
+    for (const a of this.anchors) if (a.s <= point.s) end = Math.max(end, a.born + this.hold);
+    return end;
   }
 
-  /**
-   * A restored relay's conduit is a live wire. Crossing one ties the trail to it; crossing a live wire again closes
-   * the circuit through the wires (and through the star, when the two wires differ).
-   */
-  closeOnLiveWire(from, to) {
-    if (!this.options.liveWires) return false;
-    for (const relay of this.relays) {
-      if (!relay.live) continue;
-      const hit = crossSegments(from, to, STAR, relay);
-      if (!hit) continue;
-      const tied = this.tether;
-      const start = tied ? this.trail.findIndex((p) => p.s >= tied.s) : -1;
-      const whole = start > 0 || (start === 0 && this.trail[0].s - tied.s < 0.5);
-      let closed = false;
-      if (tied && whole) {
-        const poly = [{ x: tied.x, z: tied.z }];
-        for (let i = start; i < this.trail.length; i += 1) poly.push({ x: this.trail[i].x, z: this.trail[i].z });
-        poly.push({ x: hit.x, z: hit.z });
-        if (tied.relay !== relay.index) poly.push({ x: 0, z: 0 });
-        if (polygonArea(poly) >= TRAIL.minArea) {
-          this.restartTrail(hit.x, hit.z);
-          this.completeCircuit(poly, hit, true);
-          closed = true;
-        }
-      }
-      this.tether = { relay: relay.index, x: hit.x, z: hit.z, s: this.headS };
-      if (!closed) this.emit('tether', { x: hit.x, z: hit.z, relay: relay.index });
-      return closed;
+  fadeTrail() {
+    while (this.anchors.length > 0 && this.time - this.anchors[0].born > this.hold) {
+      const [a] = this.anchors.splice(0, 1);
+      if (this.anchors.length === 0) this.emit('anchorLost', { x: a.x, z: a.z });
     }
+    while (this.trail.length > 0 && this.time > this.trailEnd(this.trail[0])) this.faded.push({ ...this.trail.shift(), gone: this.time });
+    while (this.faded.length > 0 && this.time - this.faded[0].gone > 0.9) this.faded.shift();
+  }
+
+  /** The line crossed itself. With something inside it is a circuit; with nothing inside only that small loop is let go. */
+  crossOwnTrail(from, to) {
+    const hit = findTrailCrossing(this.trail, from, to, this.headS, TRAIL.neck);
+    if (!hit) return false;
+    if (this.completeCircuit(closeLoop(this.trail, hit), hit, [])) { this.restartTrail(hit.x, hit.z); return true; }
+    const p = this.trail[hit.index], s = p.s + Math.hypot(hit.x - p.x, hit.z - p.z);
+    this.trail.length = hit.index + 1;
+    this.trail.push({ x: hit.x, z: hit.z, born: p.born, s });
+    this.anchors = this.anchors.filter((a) => a.s <= s);
+    this.headS = s + Math.hypot(to.x - hit.x, to.z - hit.z);
     return false;
+  }
+
+  /** KILO came back to line that had just run out: nothing closes, and the player is told why. */
+  crossFaded(from, to) {
+    for (let i = 0; i + 1 < this.faded.length; i += 1) {
+      const hit = this.headS - this.faded[i + 1].s > TRAIL.neck && crossSegments(from, to, this.faded[i], this.faded[i + 1]);
+      if (!hit) continue;
+      if (this.worth([hit, ...this.faded.slice(i + 1), ...this.trail]) > 0) this.emit('late', { x: hit.x, z: hit.z });
+      this.faded.length = 0;
+      return;
+    }
+  }
+
+  /** The region a crossing at `hit` on `relay`'s conduit closes with an earlier anchor: along the line, then the conduits. */
+  conduitRegion(anchor, hit, relay) {
+    const poly = [{ x: anchor.x, z: anchor.z }];
+    for (const p of this.trail) if (p.s > anchor.s) poly.push({ x: p.x, z: p.z });
+    poly.push({ x: hit.x, z: hit.z });
+    if (anchor.relay !== relay) poly.push({ ...STAR });
+    return poly;
+  }
+
+  /** The anchor that catches the most from here, as {poly, via, count}; the newest wins a tie. */
+  bestRegion(hit, relay) {
+    let best = null;
+    for (const anchor of this.anchors) {
+      const poly = this.conduitRegion(anchor, hit, relay);
+      if (polygonArea(poly) < TRAIL.minArea) continue;
+      const count = this.worth(poly);
+      if (count > 0 && (best === null || count >= best.count)) best = { poly, count, via: anchor.relay === relay ? [relay] : [anchor.relay, relay] };
+    }
+    return best;
+  }
+
+  crossConduits(from, to) {
+    if (!this.options.conduits) return;
+    for (const relay of this.relays) {
+      const hit = relay.live && crossSegments(from, to, STAR, relay);
+      if (!hit) continue;
+      const region = this.bestRegion(hit, relay.index);
+      if (region && this.completeCircuit(region.poly, hit, region.via)) this.restartTrail(hit.x, hit.z);
+      const last = this.anchors[this.anchors.length - 1];
+      if (last && last.relay === relay.index && this.headS - last.s < 2) this.anchors.pop(); // weaving over one conduit is one crossing
+      this.anchors.push({ relay: relay.index, x: hit.x, z: hit.z, s: this.headS, born: this.time });
+      this.emit('anchor', { x: hit.x, z: hit.z, relay: relay.index });
+      return;
+    }
   }
 
   severTrail(index, foe) {
     const p = this.trail[index];
     this.emit('sever', { x: p.x, z: p.z, lost: this.trail.slice(0, index + 1).map(({ x, z }) => ({ x, z })), by: foe.id });
     this.trail.splice(0, index + 1);
-    if (this.tether && (this.trail.length === 0 || this.trail[0].s > this.tether.s)) this.tether = null;
+    this.anchors = this.anchors.filter((a) => this.trail.length > 0 && a.s >= this.trail[0].s);
     this.stats.severed += 1;
+  }
+
+  /**
+   * What KILO would catch by going straight to the best closing edge near him: {x, z, held, guardian, via}, or null.
+   * It asks the same geometry as the real closing, so what it marks is what a clean finish takes.
+   */
+  preview() {
+    const k = this.kilo, { trail } = this, spots = [];
+    for (let i = 0; i + 1 < trail.length && this.headS - trail[i + 1].s >= TRAIL.neck; i += 3) {
+      const d = Math.hypot(trail[i].x - k.x, trail[i].z - k.z);
+      if (d < CONDUIT.reach) spots.push({ d, x: trail[i].x, z: trail[i].z, via: [], poly: () => [...trail.slice(i), k] });
+    }
+    if (this.options.conduits && this.anchors.length > 0) for (const r of this.relays) {
+      if (!r.live) continue;
+      const p = nearestOnSegment(k.x, k.z, STAR, { x: r.x * 0.8, z: r.z * 0.8 }), d = Math.hypot(p.x - k.x, p.z - k.z);
+      if (d > CONDUIT.reach || d < 0.05) continue;
+      const region = this.bestRegion(p, r.index);
+      if (region) spots.push({ d, ...p, via: region.via, poly: () => region.poly });
+    }
+    let best = null;
+    for (const s of spots) {
+      const poly = s.poly(), caught = this.foes.filter((f) => this.capturable(f) && encloses(poly, f.x, f.z, 0));
+      const g = this.guardian, guardian = Boolean(g && g.state === 'open' && encloses(poly, g.x, g.z, 0)), worth = caught.length + (guardian ? 6 : 0) - s.d * 0.25;
+      if ((caught.length > 0 || guardian) && polygonArea(poly) >= TRAIL.minArea && (best === null || worth > best.worth)) best = { x: s.x, z: s.z, held: caught.map((f) => f.id), guardian, via: s.via, worth };
+    }
+    return best;
   }
 
   // ---- circuits, relays, the star ------------------------------------------------------------------------------
@@ -169,47 +235,70 @@ export class ForgeWorld {
     return !(foe.kind === 'wisp' && foe.state === 'shut' && foe.stun <= 0);
   }
 
-  completeCircuit(poly, at, viaWire) {
+  /** How much a region holds that closing it would act on. */
+  worth(poly) {
+    let n = this.foes.reduce((sum, f) => sum + (this.capturable(f) && encloses(poly, f.x, f.z, f.radius * 0.45) ? 1 : 0), 0);
+    const g = this.guardian;
+    if (g && g.state === 'open' && encloses(poly, g.x, g.z, 0.2)) n += 6;
+    if (this.ignitable && encloses(poly, STAR.x, STAR.z, 0)) n += 9;
+    return n;
+  }
+
+  /** Close a region; `via` lists the conduits that were sides of it. False when there was nothing in it to act on. */
+  completeCircuit(poly, at, via = []) {
+    if (polygonArea(poly) < TRAIL.minArea) return false;
     const holds = (body, slack) => encloses(poly, body.x, body.z, slack);
-    const mine = this.foes.find((f) => f.kind === 'mine' && mineArmed(f) && holds(f, 0));
-    if (mine) {
-      mine.gone = true;
-      this.stats.spoiled += 1;
-      this.breakChain();
-      this.emit('spoiled', { x: mine.x, z: mine.z, poly });
-      return;
-    }
     const caught = this.foes.filter((f) => this.capturable(f) && holds(f, f.radius * 0.45));
-    const shielded = this.foes.filter((f) => f.kind === 'wisp' && !f.gone && !this.capturable(f) && f.age > SPAWN.warp && holds(f, 0));
-    for (const f of shielded) this.emit('deflect', { x: f.x, z: f.z });
-    for (const f of caught) f.gone = true;
-    const relay = this.relays.find((r) => !r.live && holds(r, 0));
     const g = this.guardian;
     const guardianHeld = g && g.state !== 'arrive' && holds(g, 0.2);
     const guardianHit = guardianHeld && g.state === 'open' && g.recoil <= 0;
     const igniting = this.ignitable && holds(STAR, 0);
-    let points = 0;
-    if (caught.length > 0) points = this.scoreCapture(caught);
-    if (caught.length > 0 || guardianHit || igniting) {
-      this.stats.circuits += 1;
-      if (viaWire) this.stats.wireCircuits += 1;
-      this.stats.bestChain = Math.max(this.stats.bestChain, this.chain);
+    const mine = this.foes.find((f) => f.kind === 'mine' && mineArmed(f) && holds(f, 0));
+    if (mine && (caught.length > 0 || guardianHit)) {
+      mine.gone = true;
+      this.stats.spoiled += 1;
+      this.breakChain();
+      this.emit('spoiled', { x: mine.x, z: mine.z, poly });
+      return true;
     }
+    for (const f of this.foes) if (f.kind === 'wisp' && !f.gone && !this.capturable(f) && f.age > SPAWN.warp && holds(f, 0)) this.emit('deflect', { x: f.x, z: f.z });
+    if (guardianHeld && !guardianHit) this.emit('deflect', { x: g.x, z: g.z, guardian: true });
+    const inside = this.relays.find((r) => !r.live && holds(r, 0));
+    if (caught.length === 0 && !guardianHit && !igniting) {
+      if (inside) this.emit('idle', { x: inside.x, z: inside.z }); // round a relay, but with no machine to feed it
+      return false;
+    }
+    for (const f of caught) f.gone = true;
+    const s = this.stats, living = via.length > 0;
+    s.circuits += 1;
+    s.livingRun = living ? s.livingRun + 1 : 0;
+    if (living) { s.living += 1; s.bestLivingRun = Math.max(s.bestLivingRun, s.livingRun); }
+    s.bestChain = Math.max(s.bestChain, this.chain);
+    const power = this.options.power ? CONDUIT.power[via.length] : 1;
+    const points = caught.length > 0 ? this.scoreCapture(caught, power) : 0;
+    // A plain loop feeds the relay it goes round; a Living Circuit sends the light down the conduits to the nearest one.
+    const relay = caught.length === 0 ? null : inside ?? (living && this.options.feed ? this.nearestDormant(at) : null);
     this.emit('circuit', {
-      poly, x: at.x, z: at.z, viaWire, points, chain: this.chain, relay: relay && caught.length > 0 ? relay.index : -1,
+      poly, x: at.x, z: at.z, via, power, points, chain: this.chain, relay: relay ? relay.index : -1, run: s.livingRun,
       caught: caught.map((f) => ({ id: f.id, kind: f.kind, x: f.x, z: f.z })), area: polygonArea(poly),
     });
-    if (caught.length > 0 || guardianHit) this.extendChain();
-    if (relay && caught.length > 0) this.chargeRelay(relay, caught.length);
-    if (guardianHit) this.hurtGuardian(caught.length >= 3 ? 2 : 1);
-    else if (guardianHeld && !guardianHit) this.emit('deflect', { x: g.x, z: g.z, guardian: true });
+    this.extendChain();
+    if (relay) this.chargeRelay(relay, caught.length);
+    if (guardianHit) this.hurtGuardian((living ? CONDUIT.strike : 1) + (caught.length >= 3 ? 1 : 0));
     if (igniting) this.igniteStar();
+    return true;
   }
 
-  scoreCapture(caught) {
+  nearestDormant(at) {
+    let best = null;
+    for (const r of this.relays) if (!r.live && (best === null || Math.hypot(r.x - at.x, r.z - at.z) < Math.hypot(best.x - at.x, best.z - at.z))) best = r;
+    return best;
+  }
+
+  scoreCapture(caught, power = 1) {
     const base = caught.reduce((n, f) => n + FOES[f.kind].score, 0);
     const group = 1 + GROUP_BONUS * Math.min(caught.length - 1, 5);
-    const points = Math.round(base * this.chain * group) * (this.ignited ? 2 : 1);
+    const points = Math.round(base * this.chain * group * power) * (this.ignited ? 2 : 1);
     this.score += points;
     this.tally.captures += points;
     const s = this.stats;
@@ -304,7 +393,7 @@ export class ForgeWorld {
       if (Math.hypot(f.x - k.x, f.z - k.z) < (f.radius + k.radius) * PLAYER.graze) { source = f; break; }
     }
     if (!source && g && g.state !== 'arrive') {
-      if (Math.hypot(g.x - k.x, g.z - k.z) < ECLIPSE.radius * 0.8 + k.radius * 0.6 || inStrike(g, k.x, k.z, k.radius)) source = g;
+      if (inStrike(g, k.x, k.z, k.radius)) source = g;
     }
     if (source) this.hurtKilo(source);
   }
@@ -316,7 +405,7 @@ export class ForgeWorld {
     this.stats.hits += 1;
     if (source.kind === 'mine') source.gone = true;
     this.breakChain();
-    this.shove(k.x, k.z, 3.8, 8, 1.3);
+    this.shove(k.x, k.z, 4.2, 9, 1.3);
     this.emit('hurt', { x: k.x, z: k.z, left: k.integrity, by: source.kind ?? 'eclipse' });
     if (k.integrity <= 0) this.finish();
   }
@@ -339,33 +428,31 @@ export class ForgeWorld {
     if (!this.guardian && !this.guardianDown && this.time >= guardianDue) this.summonGuardian();
     this.spawnClock -= dt;
     if (this.spawnClock > 0) return;
-    const t = this.time;
     const threat = this.foes.reduce((n, f) => n + FOES[f.kind].threat, 0);
-    const wanted = this.ignited ? 14 : [4.5, 6, 7.5, 9.5, 6.5][this.phase];
-    this.spawnClock = this.ignited ? 0.45 : [1.5, 1.15, 0.95, 0.8, 1.0][this.phase];
+    const wanted = this.ignited ? DIRECTOR.ignited.threat : DIRECTOR.threat[this.phase];
+    this.spawnClock = this.ignited ? DIRECTOR.ignited.clock : DIRECTOR.clock[this.phase];
     const count = (kind) => this.foes.reduce((n, f) => n + (f.kind === kind ? 1 : 0), 0);
-    if (this.phase >= 2 && !this.ignited && count('mine') < (this.phase >= 3 ? 2 : 1) && this.random() < 0.3) this.spawnOne('mine');
+    const room = (kind) => count(kind) < DIRECTOR.caps[kind][this.phase];
+    if (!this.ignited && room('mine') && this.random() < 0.3) this.spawnOne('mine');
     if (threat >= wanted) return;
-    const menu = [];
-    const offer = (kind, weight, cap) => { if (weight > 0 && (cap === undefined || count(kind) < cap)) menu.push([kind, weight]); };
-    offer('scarab', count('scarab') < 3 ? 6 : 2.5);
-    offer('stinger', [0, 2.6, 1.7, 1.6, 0.8][this.phase], this.phase >= 3 ? 3 : 2);
-    offer('sever', [0, 0, 2.4, 1.3, 0.6][this.phase], this.phase === 3 ? 2 : 1);
-    offer('wisp', [0, 0, 0, 2.6, 1.4][this.phase], 3);
+    const menu = [['scarab', count('scarab') < 4 ? 6 : 2.5]];
+    for (const [kind, weight] of [['stinger', [0, 2.6, 1.7, 1.6, 0.8]], ['sever', [0, 0, 2.4, 1.3, 0.6]], ['wisp', [0, 0, 0, 2.6, 1.4]]]) if (room(kind)) menu.push([kind, weight[this.phase]]);
     let roll = this.random() * menu.reduce((n, m) => n + m[1], 0);
     const pick = (menu.find((m) => (roll -= m[1]) <= 0) ?? menu[0])[0];
     if (pick === 'scarab') {
       const spot = this.findSpawn();
-      this.addSwarm(spot.x, spot.z, 3 + Math.floor(this.random() * (t < 10 ? 2 : 3.6)), 0);
+      this.addSwarm(spot.x, spot.z, 3 + Math.floor(this.random() * (DIRECTOR.swarm[this.phase] - 2)), 0);
     } else this.spawnOne(pick);
   }
 
   summonGuardian() {
-    this.guardian = { kind: 'eclipse', x: 0, z: -0.4, radius: ECLIPSE.radius, health: ECLIPSE.health, state: 'arrive', clock: 0, age: 0, recoil: 0, attacks: 0, attack: 'lance', marks: [] };
+    const k = this.kilo, spots = ECLIPSE.perches.map((_, i) => perchPoint(i));
+    const perch = Math.hypot(spots[0].x - k.x, spots[0].z - k.z) > Math.hypot(spots[1].x - k.x, spots[1].z - k.z) ? 0 : 1, { x, z } = spots[perch];
+    this.guardian = { kind: 'eclipse', x, z, perch, radius: ECLIPSE.radius, health: ECLIPSE.health, state: 'arrive', clock: 0, age: 0, recoil: 0, attacks: 0, attack: 'lance', marks: [] };
     if (this.phase < 4) { this.phase = 4; this.emit('phase', { index: 4, name: PHASES[4].name }); }
-    this.emit('guardian', { x: 0, z: -0.4 });
+    this.emit('guardian', { x, z });
     if (this.relaysLive > 0) this.hurtGuardian(this.relaysLive);
-    this.shove(0, 0, 4, 7, 1);
+    this.shove(x, z, 3.4, 7, 1);
   }
 
   /** A place for something new: on the floor, clear of KILO, his path ahead, the relays and other enemies. */
@@ -377,13 +464,14 @@ export class ForgeWorld {
       const x = Math.cos(a) * d, z = Math.sin(a) * d;
       const gap = Math.min(Math.hypot(x - k.x, z - k.z), Math.hypot(x - k.x - k.vx * 0.6, z - k.z - k.vz * 0.6));
       if (gap < SPAWN.clearance + room) continue;
-      let score = -Math.abs(gap - 6.5) * 0.4;
+      let score = -Math.abs(gap - DIRECTOR.distance) * 0.4;
       for (const r of this.relays) {
         const dr = Math.hypot(x - r.x, z - r.z);
         if (dr < 1.8) score -= 9;
         else if (!r.live && dr < 3.2) score += 1.6; // an enemy beside a dormant relay is an invitation
       }
-      for (const f of this.foes) if (Math.hypot(x - f.x, z - f.z) < 1.9) score -= f.kind === 'mine' ? 5 : 1.5;
+      for (const f of this.foes) if (Math.hypot(x - f.x, z - f.z) < 2.6) score -= f.kind === 'mine' ? 5 : 1.8;
+      if (this.guardian && Math.hypot(x - this.guardian.x, z - this.guardian.z) < 2.8) score -= 9;
       if (score > bestScore) { bestScore = score; best = { x, z }; }
     }
     return best ?? { x: -k.x * 0.8, z: -k.z * 0.8 };
@@ -395,12 +483,12 @@ export class ForgeWorld {
     this.emit('spawn', { x: p.x, z: p.z, kind });
   }
 
-  addSwarm(x, z, size, age) {
-    const swarm = { x, z, tx: x, tz: z, wait: 1.6, spread: 0.62 + size * 0.09 };
+  addSwarm(x, z, size, age, stun = 0) {
+    const swarm = { x, z, tx: x, tz: z, wait: 1.6, spread: 0.7 + size * 0.12 };
     this.swarms.push(swarm);
     for (let i = 0; i < size; i += 1) {
       const a = (i / size) * Math.PI * 2;
-      this.foes.push(makeFoe(this, 'scarab', x + Math.cos(a) * swarm.spread, z + Math.sin(a) * swarm.spread, { swarm, slot: i / size, age }));
+      this.foes.push(makeFoe(this, 'scarab', x + Math.cos(a) * swarm.spread, z + Math.sin(a) * swarm.spread, { swarm, slot: i / size, age, stun }));
     }
     this.emit('spawn', { x, z, kind: 'scarab' });
   }

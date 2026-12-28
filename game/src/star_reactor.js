@@ -73,16 +73,18 @@ export class StarReactor {
     this.open = 0.3; this.heat = 0.15;
   }
 
-  /** `live` restored relays, `ignited` for the finale. */
+  snap() { this.open = 0.34; this.heat = 0.12; this.beamGlow.uniforms.uPower.value = 0; }
+
+  /** `live` restored relays, `ignited` for the finale. Until then it stays a dim ember, well under the light of play. */
   update(dt, time, live, ignited) {
     const k = 1 - Math.exp(-dt * 2.6);
     this.open += ((ignited ? 1.36 : [0.34, 0.62, 0.94, 1.3][live]) - this.open) * k;
-    this.heat += ((ignited ? 1.25 : [0.2, 0.5, 0.75, 1][live]) - this.heat) * k;
+    this.heat += ((ignited ? 1.25 : [0.12, 0.25, 0.4, 0.62][live]) - this.heat) * k;
     this.blades.forEach((b) => { b.position.x = this.open; });
     this.star.update(time, this.heat);
     this.star.root.position.y = -0.75 + this.heat * 0.12;
     this.star.root.scale.setScalar(1 + Math.max(0, this.heat - 1) * 1.6);
-    this.light.intensity = 5 + this.heat * 20;
+    this.light.intensity = 3 + this.heat * 21;
     const beam = this.beamGlow.uniforms.uPower; beam.value += ((ignited ? 1.5 : live === 3 ? 0.35 : 0) - beam.value) * k;
     this.beam.visible = beam.value > 0.01;
   }

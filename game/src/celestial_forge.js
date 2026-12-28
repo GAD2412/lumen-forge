@@ -56,25 +56,28 @@ const FLOOR_LIGHT = `uniform sampler2D uMask; uniform float uTime; uniform vec3 
     vec3 near = vec3(third(d, A), third(d, B), third(d, C));
     float lit = dot(near, uLit);
     float run = 0.62 + 0.38 * sin(r * 2.4 - uTime * 3.2);
-    vec3 c = vec3(0.32,1.0,0.72) * line * lit * run * 0.4;
-    c += vec3(1.0,0.56,0.2) * line * (0.05 + 0.05 * uCharge) * (1.0 - lit);
+    vec3 c = vec3(1.0,0.62,0.22) * line * lit * run * 0.16;
+    c += vec3(0.45,0.6,1.0) * line * (0.012 + 0.012 * uCharge) * (1.0 - lit);
     c += vec3(1.5,0.95,0.4) * line * uGold * run;
     vec3 pools = vec3(length(vP - A * 5.5), length(vP - B * 5.5), length(vP - C * 5.5));
-    c += vec3(0.1,0.62,0.42) * dot(exp(-pools * pools * 0.16), uLit) * 0.24;
+    c += vec3(0.7,0.4,0.1) * dot(exp(-pools * pools * 0.3), uLit) * 0.16;
     float w = length(vP - uWave.xy) - uWave.z;
-    c += (vec3(0.5,1.0,0.85) * (line * 2.2 + 0.18)) * exp(-w * w * 1.6) * uWave.w;
+    c += (vec3(1.0,0.72,0.3) * (line * 1.4 + 0.14)) * exp(-w * w * 1.6) * uWave.w;
     gl_FragColor = vec4(c * smoothstep(9.3, 8.7, r), 1.0); }`;
 
-const WIRE_LIGHT = `uniform float uTime; uniform float uLit; uniform float uCells; varying vec2 vUv;
+// A live conduit is a river of gold running from its relay to the star; `uSurge` is the flare when it closes a circuit.
+const WIRE_LIGHT = `uniform float uTime; uniform float uLit; uniform float uCells; uniform float uSurge; varying vec2 vUv;
   void main(){
     float across = abs(vUv.x - 0.5) * 2.0, along = vUv.y;
     float zig = 0.5 + 0.22 * sin(along * 46.0 - uTime * 21.0) * sin(along * 17.0 + uTime * 9.0);
     float arc = smoothstep(0.3, 0.0, abs(vUv.x - zig));
     float core = smoothstep(1.0, 0.0, across);
     float pulse = pow(0.5 + 0.5 * sin(along * 15.0 - uTime * 8.0), 5.0);
-    vec3 live = vec3(0.16,0.95,0.6) * core * (0.75 + pulse * 0.9) + vec3(0.85,1.5,1.2) * arc * 0.95;
-    float fill = step(1.0 - along, uCells) * 0.75;
-    vec3 dead = vec3(1.0,0.5,0.15) * core * (0.1 + fill);
+    float bead = smoothstep(0.34, 0.0, abs(fract(along * 5.0 + uTime * 1.7) - 0.5)) * smoothstep(0.75, 0.2, across);
+    vec3 live = vec3(0.95,0.42,0.03) * core * (0.85 + pulse * 0.35) + vec3(0.5,0.3,0.08) * arc + vec3(0.9,0.66,0.28) * bead;
+    live *= 1.0 + uSurge * 0.7;
+    float fill = step(1.0 - along, uCells) * 0.8;
+    vec3 dead = mix(vec3(0.3,0.42,0.7) * 0.12, vec3(1.0,0.55,0.12) * 0.55, fill) * core;
     gl_FragColor = vec4(mix(dead, live, uLit), 1.0); }`;
 
 /** The relays' marks, shared by the floating badges and the HUD: a ringed planet, a flame, a wave. */
@@ -91,7 +94,7 @@ class Relay {
     const a = RELAY.angles[index], x = Math.cos(a) * RELAY.orbit, z = Math.sin(a) * RELAY.orbit;
     this.root = joint(scene, x, 0, z);
     this.lit = 0; this.kick = 0; this.shown = -1;
-    this.glow = new T.MeshBasicMaterial(); this.cells = [0, 1, 2].map(() => new T.MeshBasicMaterial());
+    this.glow = new T.MeshBasicMaterial(); this.cells = Array.from({ length: RELAY.cells }).map(() => new T.MeshBasicMaterial());
     const base = new Kit();
     base.add(m.graphite, turned([[1.0, 0], [0.98, 0.14], [0.86, 0.2], [0.8, 0.26], [0, 0.26]], 48));
     base.add(m.brass, turned([[0.97, 0.12], [1.02, 0.15], [0.98, 0.19], [0.9, 0.18]], 56)).add(m.brass, turned([[0.6, 0.24], [0.62, 0.33], [0.5, 0.36], [0.44, 0.24]], 44));
@@ -99,7 +102,7 @@ class Relay {
     // The conduit socket, facing the star.
     base.add(m.graphite, box(0.5, 0.22, 0.34, 0.06), { p: [-Math.cos(a) * 1.0, 0.1, -Math.sin(a) * 1.0], r: [0, -a, 0] }).add(this.glow, box(0.52, 0.06, 0.12, 0.02), { p: [-Math.cos(a) * 1.0, 0.2, -Math.sin(a) * 1.0], r: [0, -a, 0] });
     base.into(this.root);
-    this.cells.forEach((mat, i) => { const k = new Kit(); k.add(mat, hoop(0.74, 0.048, 30, 8, TAU / 3 - 0.34), { r: [Math.PI / 2, 0, 0.17 + (i / 3) * TAU], p: [0, 0.27, 0] }); k.into(this.root); });
+    this.cells.forEach((mat, i) => { const k = new Kit(); k.add(mat, hoop(0.74, 0.055, 30, 8, TAU / RELAY.cells - 0.26), { r: [Math.PI / 2, 0, 0.13 + (i / RELAY.cells) * TAU], p: [0, 0.27, 0] }); k.into(this.root); });
     // Five armour petals: shut they make a scorched bud, open they frame the crystal.
     const bud = new Shell(0.6, 0.72, 0.6, 2.2, 2);
     this.petals = Array.from({ length: 5 }, (_, i) => {
@@ -122,24 +125,25 @@ class Relay {
     this.core = new T.Mesh(ball(0.13, 12, 8), this.glow); this.heart.add(this.core);
     if (index === 0) this.heart.add(new T.Mesh(new T.TorusGeometry(0.55, 0.035, 8, 40).rotateX(1.2), m.brass));
     this.rings = [0.62, 0.74, 0.86].map((R, i) => { const g = joint(this.root, 0, 0.9, 0), k = new Kit(); k.add(m.brass, hoop(R, 0.026, 52, 8, i === 1 ? TAU * 0.8 : TAU), { r: [Math.PI / 2, 0, 0] }).add(m.darkBrass, box(0.12, 0.1, 0.12, 0.03), { p: [R, 0, 0] }); k.into(g, { receive: false }); return g; });
-    this.pillarGlow = beamMaterial(0.35, 1.2, 0.85);
+    this.pillarGlow = beamMaterial(1.3, 0.8, 0.26);
     this.pillar = new T.Mesh(new T.CylinderGeometry(0.5, 0.72, 5, 32, 1, true), this.pillarGlow); this.pillar.position.y = 2.7; this.root.add(this.pillar);
-    // The floating badge: which relay it is, and how many of its three cells are filled.
+    // The floating badge: which relay it is, and how many of its cells are filled.
     this.canvas = document.createElement('canvas'); this.canvas.width = this.canvas.height = 192;
     this.badge = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(this.canvas), transparent: true, depthWrite: false, depthTest: false })); this.badge.material.map.colorSpace = T.SRGBColorSpace;
     this.badge.position.y = 2.15; this.badge.renderOrder = 8; this.root.add(this.badge);
     // Where to draw: a dashed loop on the floor round every dormant relay.
-    this.hint = new T.Mesh(new T.RingGeometry(1.95, 2.07, 72, 1).rotateX(-Math.PI / 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { uTime: { value: 0 }, uOn: { value: 0 } }, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }', fragmentShader: 'uniform float uTime; uniform float uOn; varying vec3 vP; void main(){ float a = atan(vP.z, vP.x) / 6.2831853; float dash = smoothstep(0.34, 0.4, abs(fract(a * 18.0 - uTime * 0.5) - 0.5)); gl_FragColor = vec4(vec3(1.0,0.62,0.22) * uOn * (1.0 - dash), 1.0); }' }));
+    this.hint = new T.Mesh(new T.RingGeometry(1.95, 2.07, 72, 1).rotateX(-Math.PI / 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { uTime: { value: 0 }, uOn: { value: 0 } }, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }', fragmentShader: 'uniform float uTime; uniform float uOn; varying vec3 vP; void main(){ float a = atan(vP.z, vP.x) / 6.2831853; float dash = smoothstep(0.34, 0.4, abs(fract(a * 18.0 - uTime * 0.5) - 0.5)); gl_FragColor = vec4(vec3(0.72,0.84,1.0) * uOn * (1.0 - dash), 1.0); }' }));
     this.hint.position.y = 0.025; this.root.add(this.hint);
   }
 
   drawBadge(cells, live) {
-    const g = this.canvas.getContext('2d'), tint = live ? '#7dffc6' : '#ffbe52';
+    // Dormant: a dark face, pale mark, gold segments filling. Live: a solid gold face.
+    const g = this.canvas.getContext('2d'), n = RELAY.cells;
     g.clearRect(0, 0, 192, 192); g.save(); g.translate(96, 96);
-    g.fillStyle = live ? 'rgba(6,34,34,.82)' : 'rgba(26,16,10,.82)'; g.beginPath(); g.arc(0, 0, 66, 0, TAU); g.fill();
+    g.fillStyle = live ? '#ffc24d' : 'rgba(9,14,32,.88)'; g.beginPath(); g.arc(0, 0, 66, 0, TAU); g.fill();
     g.lineWidth = 15; g.lineCap = 'butt';
-    for (let i = 0; i < 3; i += 1) { const a = -Math.PI / 2 + (i / 3) * TAU; g.strokeStyle = live || i < cells ? tint : 'rgba(255,190,90,.26)'; g.beginPath(); g.arc(0, 0, 76, a + 0.09, a + TAU / 3 - 0.09); g.stroke(); }
-    g.fillStyle = g.strokeStyle = tint; drawRelayIcon(g, this.index, 36); g.restore();
+    for (let i = 0; i < n; i += 1) { const a = -Math.PI / 2 + (i / n) * TAU; g.strokeStyle = live || i < cells ? '#ffc24d' : 'rgba(160,185,235,.4)'; g.beginPath(); g.arc(0, 0, 77, a + 0.08, a + TAU / n - 0.08); g.stroke(); }
+    g.fillStyle = g.strokeStyle = live ? '#3a1c02' : '#c9d8f5'; drawRelayIcon(g, this.index, 36); g.restore();
     this.badge.material.map.needsUpdate = true;
   }
 
@@ -157,11 +161,11 @@ class Relay {
     this.heart.rotation.y = time * (0.2 + light * 1.5); this.heart.scale.setScalar(0.7 + rise * 0.55 + this.kick * 0.2);
     this.rings.forEach((r, i) => { const skew = 1 - align; r.position.y = 0.42 + align * (0.82 + (i - 1) * 0.2) + skew * i * 0.05; r.rotation.set(skew * (0.5 - i * 0.42), time * (0.5 + i * 0.3) * (0.05 + align) * (i % 2 ? -1 : 1), skew * (i * 0.5 - 0.4)); r.scale.setScalar(0.88 + align * 0.12 + this.kick * 0.1); });
     this.pistons.forEach((p, i) => { p.position.y = -0.18 + rise * 0.38 + light * 0.05 * Math.sin(time * 6 + i * 2); });
-    const ember = 0.35 + 0.12 * Math.sin(time * 2 + this.index) + state.cells * 0.22;
-    this.glow.color.setRGB(1.3 * ember, 0.6 * ember, 0.16 * ember).lerp(new T.Color(0.55, 2.0, 1.35), light).multiplyScalar(1 + this.kick);
-    this.crystalGlow.emissive.setRGB(0.32 * ember, 0.12 * ember, 0.02).lerp(new T.Color(0.12, 0.95, 0.6), light);
-    this.crystalGlow.color.setRGB(0.32, 0.2, 0.1).lerp(new T.Color(0.4, 1, 0.8), light);
-    this.cells.forEach((c, i) => c.color.copy(state.live ? glowColor(0x62f5b1, 1.5) : i < state.cells ? glowColor(0xffa62e, 1.7) : glowColor(0x5a3510, 0.7)));
+    const ember = (state.cells / RELAY.cells) * (0.85 + 0.15 * Math.sin(time * 4 + this.index)); // cold steel until light is fed in
+    this.glow.color.setRGB(0.12 + 1.2 * ember, 0.17 + 0.55 * ember, 0.3 - 0.15 * ember).lerp(new T.Color(1.55, 0.86, 0.2), light).multiplyScalar(1 + this.kick);
+    this.crystalGlow.emissive.setRGB(0.02 + 0.4 * ember, 0.03 + 0.18 * ember, 0.06).lerp(new T.Color(0.85, 0.42, 0.05), light);
+    this.crystalGlow.color.setRGB(0.24, 0.28, 0.4).lerp(new T.Color(1, 0.86, 0.5), light);
+    this.cells.forEach((c, i) => c.color.copy(state.live || i < state.cells ? glowColor(0xffb43a, 1.7) : glowColor(0x32405f, 0.7)));
     const beam = this.pillarGlow.uniforms.uPower; beam.value = light * 0.34 + this.kick * (state.live ? 1.1 : 0.4); this.pillar.visible = beam.value > 0.01;
     this.badge.position.y = 2.05 + rise * 0.55 + Math.sin(time * 1.8 + this.index) * 0.05; this.badge.scale.setScalar((state.live ? 0.86 : 1.16) + this.kick * 0.5);
     this.hint.material.uniforms.uTime.value = time; this.hint.material.uniforms.uOn.value = (1 - light) * (0.55 + 0.25 * Math.sin(time * 3 + this.index));
@@ -181,9 +185,9 @@ export class CelestialForge {
   }
 
   buildFloor(m) {
-    const color = engrave(2048, { stone: (v, row) => `hsl(${221 + v * 7} ${33 + v * 7}% ${[23, 19.5, 22.5, 18.5, 15][row] + v * 4}%)`, seam: '#070b18', brass: '#a8793a', wear: (v) => `rgba(190,215,255,${0.03 + v * 0.06})` });
+    const color = engrave(2048, { stone: (v, row) => `hsl(${221 + v * 7} ${33 + v * 7}% ${[23, 19.5, 22.5, 18.5, 15][row] + v * 4}%)`, seam: '#070b18', brass: '#4a4552', wear: (v) => `rgba(190,215,255,${0.03 + v * 0.06})` });
     color.colorSpace = T.SRGBColorSpace;
-    const surface = engrave(1024, { stone: (v) => `rgb(0,${135 + v * 50},${95 + v * 30})`, seam: 'rgb(0,225,40)', brass: 'rgb(0,95,255)' });
+    const surface = engrave(1024, { stone: (v) => `rgb(0,${135 + v * 50},${95 + v * 30})`, seam: 'rgb(0,225,40)', brass: 'rgb(0,130,140)' });
     const mask = engrave(2048, { stone: () => '#000', seam: '#000', brass: '#fff' });
     const flat = new T.RingGeometry(1.5, 9.0, 128, 6).rotateX(-Math.PI / 2), uv = flat.attributes.uv, p = flat.attributes.position;
     for (let i = 0; i < p.count; i += 1) uv.setXY(i, p.getX(i) / (FLOOR * 2) + 0.5, -p.getZ(i) / (FLOOR * 2) + 0.5);
@@ -233,12 +237,18 @@ export class CelestialForge {
     for (const s of [1, -1]) { kit.add(m.brass, box(len, 0.07, 0.07, 0.02), { p: [mid, 0.02, s * 0.25] }); for (let k = 0; k < 6; k += 1) kit.add(m.darkBrass, box(0.12, 0.09, 0.13, 0.025), { p: [from + 0.2 + (k / 5) * (len - 0.4), 0.025, s * 0.25] }); }
     kit.add(m.rubber, box(len, 0.03, 0.44, 0.01), { p: [mid, 0.0, 0] });
     kit.into(g, { cast: false });
-    const uniforms = { uTime: { value: 0 }, uLit: { value: 0 }, uCells: { value: 0 } };
-    const strip = new T.Mesh(new T.PlaneGeometry(0.4, len).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2), new T.ShaderMaterial({ uniforms, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }', fragmentShader: WIRE_LIGHT, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+    const uniforms = { uTime: { value: 0 }, uLit: { value: 0 }, uCells: { value: 0 }, uSurge: { value: 0 } };
+    const strip = new T.Mesh(new T.PlaneGeometry(0.46, len).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2), new T.ShaderMaterial({ uniforms, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }', fragmentShader: WIRE_LIGHT, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
     strip.position.set(mid, 0.05, 0); g.add(strip);
-    const haze = new T.Mesh(new T.PlaneGeometry(len + 0.6, 1.5).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: glowTexture(), color: new T.Color(0.1, 0.55, 0.36), transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending })); haze.position.set(mid, 0.03, 0); g.add(haze);
+    const haze = new T.Mesh(new T.PlaneGeometry(len + 0.6, 1.5).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: glowTexture(), color: new T.Color(0.55, 0.28, 0.05), transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending })); haze.position.set(mid, 0.03, 0); g.add(haze);
     return { uniforms, haze };
   }
+
+  /** The flare of a conduit that has just been a side of a circuit. */
+  surge(i) { this.wires[i].uniforms.uSurge.value = 1; }
+
+  /** Show the relays as they are now, without playing how they got there. */
+  snap(relays) { this.relays.forEach((r, i) => { r.lit = relays[i].live ? 1 : 0; r.kick = 0; r.shown = -1; }); this.floorLight.uWave.value.w = 0; this.floorLight.uGold.value = 0; }
 
   /** A ring of light that runs over the engraving from (x, z). */
   sweep(x, z) { this.floorLight.uWave.value.set(x, z, 0, 1); }
@@ -252,7 +262,7 @@ export class CelestialForge {
     this.relays.forEach((r, i) => {
       const light = r.update(dt, time, relays[i]), wire = this.wires[i];
       f.uLit.value.setComponent(i, light);
-      wire.uniforms.uTime.value = time; wire.uniforms.uLit.value = light; wire.uniforms.uCells.value = relays[i].cells / 3; wire.haze.material.opacity = light * (0.55 + 0.15 * Math.sin(time * 9 + i));
+      wire.uniforms.uTime.value = time; wire.uniforms.uLit.value = light; wire.uniforms.uCells.value = relays[i].cells / RELAY.cells; wire.uniforms.uSurge.value = Math.max(0, wire.uniforms.uSurge.value - dt * 1.3); wire.haze.material.opacity = light * (0.4 + 0.1 * Math.sin(time * 9 + i));
     });
   }
 }

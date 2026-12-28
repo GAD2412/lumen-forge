@@ -82,7 +82,10 @@ export class ForgeSound {
       case 'capture': { const n = Math.min(a, 8); this.noise(t, 0.22, { gain: 0.22, from: 900, to: 7000, q: 0.8 }); chime([62, 65, 69, 74, 77, 81, 86, 89].slice(0, 2 + n), 0.045, { type: 'triangle', gain: 0.17, len: 0.34, wet: true }); if (n >= 4) { this.tone(t, 130, 0.5, { type: 'sine', gain: 0.5, to: 36 }); this.noise(t + 0.02, 0.5, { gain: 0.2, from: 5000, to: 300, type: 'lowpass' }); } break; }
       case 'chain': this.tone(t + 0.1, NOTE(72 + Math.min(12, a * 2)), 0.2, { type: 'square', gain: 0.06, wet: true }); break;
       case 'chainLost': chime([67, 62, 57], 0.07, { type: 'triangle', gain: 0.09, len: 0.16 }); break;
-      case 'tether': chime([81, 88], 0.05, { type: 'sine', gain: 0.1, len: 0.16, wet: true }); break;
+      // A Living Circuit rings on top of the catch: an open fifth climbing in gold, higher for each one in a row.
+      case 'living': { const up = Math.min(5, a - 1) * 2; chime([50, 57, 62, 69, 74, 81].map((k) => k + up), 0.04, { type: 'sawtooth', gain: 0.075, len: 0.55, wet: true, cut: 3200 }); this.tone(t, 73, 0.6, { type: 'sine', gain: 0.4, to: 147 }); break; }
+      case 'anchor': chime([81, 88], 0.05, { type: 'sine', gain: 0.12, len: 0.18, wet: true }); break;
+      case 'late': case 'anchorLost': T3(520, 0, { len: 0.22, to: 260, type: 'triangle', gain: 0.07 }); break;
       case 'feed': T3(NOTE(62 + a * 5), 0, { len: 0.22, type: 'triangle', gain: 0.18, wet: true }); break;
       case 'relay': this.tone(t, 70, 0.9, { type: 'sawtooth', gain: 0.2, to: 280, cut: 900 }); this.noise(t, 0.7, { gain: 0.14, from: 500, to: 5000 }); chime([62, 69, 74, 78, 81, 86], 0.075, { type: 'triangle', gain: 0.2, len: 0.75, wet: true }); break;
       case 'sever': this.noise(t, 0.16, { gain: 0.3, from: 6500, to: 1200, q: 3 }); T3(880, 0, { len: 0.2, to: 110, type: 'square', gain: 0.1 }); break;

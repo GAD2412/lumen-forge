@@ -25,7 +25,10 @@ export function makeMarkers() {
   });
   const lane = draw((g) => { g.setTransform(1, 0, 0, 1, 0, 0); for (let i = 0; i < 3; i += 1) { g.globalAlpha = 1; g.lineWidth = 20; g.lineJoin = 'miter'; g.beginPath(); g.moveTo(40, 30 + i * 85); g.lineTo(128, 78 + i * 85); g.lineTo(216, 30 + i * 85); g.stroke(); } });
   lane.wrapT = T.RepeatWrapping;
-  return { danger: make(danger, 0xff2f6a, 1.5), mine: make(mine, 0xff3524, 1.8), lane: make(lane, 0xff5a2a, 1.6), shield: make(danger, 0xb79bff, 1.2) };
+  const locked = draw((g) => { // four brackets that close in: this one is inside
+    g.lineWidth = 15; g.lineJoin = 'miter'; g.lineCap = 'butt'; for (let i = 0; i < 4; i += 1) { g.save(); g.rotate((i / 4) * TAU + TAU / 8); g.beginPath(); g.moveTo(70, -44); g.lineTo(114, 0); g.lineTo(70, 44); g.stroke(); g.restore(); }
+  });
+  return { locked: Object.assign(make(locked, 0x62f5b1, 1.9), { depthTest: false }), danger: make(danger, 0xff2f6a, 1.5), mine: make(mine, 0xff3524, 1.8), lane: make(lane, 0xff5a2a, 1.6), shield: make(danger, 0xb9c4e8, 0.9) };
 }
 
 const FLAT = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -35,7 +38,7 @@ class FoeModel {
     this.m = m;
     this.root = new T.Group();
     this.body = joint(this.root);
-    this.ring = new T.Mesh(FLAT, marks.danger); this.ring.scale.setScalar(ringSize); this.ring.position.y = 0.03;
+    this.mark = marks.danger; this.ringSize = ringSize; this.ring = new T.Mesh(FLAT, marks.danger); this.ring.scale.setScalar(ringSize); this.ring.position.y = 0.03;
     this.root.add(this.ring);
     this.marks = marks;
   }
@@ -49,7 +52,7 @@ class FoeModel {
     this.body.scale.setScalar(0.01 + 0.99 * grow);
     this.body.position.y = (1 - grow) * 2.2;
     this.ring.rotation.y = time * 0.9 + foe.seed * 6;
-    this.ring.visible = foe.stun <= 0;
+    this.ring.visible = foe.stun <= 0; this.ring.material = this.mark;
     const dizzy = foe.stun > 0 ? 1 : 0;
     this.body.rotation.z = Math.sin(time * 26 + foe.seed * 20) * 0.13 * dizzy;
     this.animate(foe, time, dizzy);
@@ -188,7 +191,7 @@ export class WispModel extends FoeModel {
   constructor(m, marks) {
     super(m, marks, 2.3);
     const { body } = this, fly = joint(body, 0, 1.05, 0); this.fly = fly;
-    this.domeGlass = new T.MeshPhysicalMaterial({ color: 0x8c62ff, roughness: 0.12, metalness: 0, transparent: true, opacity: 0.42, clearcoat: 1, side: T.DoubleSide, depthWrite: false, emissive: 0x5a2bd0, emissiveIntensity: 0.55 });
+    this.domeGlass = new T.MeshPhysicalMaterial({ color: 0xc04a9c, roughness: 0.12, metalness: 0, transparent: true, opacity: 0.42, clearcoat: 1, side: T.DoubleSide, depthWrite: false, emissive: 0x9a1a6a, emissiveIntensity: 0.55 });
     const dome = new T.Mesh(turned([[0.46, -0.06], [0.5, 0.02], [0.47, 0.2], [0.36, 0.38], [0.2, 0.47], [0, 0.5]], 40, 0.03), this.domeGlass); dome.renderOrder = 2; fly.add(dome);
     const kit = new Kit();
     kit.add(m.brass, hoop(0.49, 0.045, 48, 10), { r: [Math.PI / 2, 0, 0], p: [0, -0.03, 0] });
@@ -196,7 +199,7 @@ export class WispModel extends FoeModel {
     kit.add(m.brass, turned([[0.05, 0.46], [0.09, 0.49], [0.05, 0.6], [0, 0.66]], 18));
     for (let i = 0; i < 8; i += 1) kit.add(m.purple, ball(0.038, 10, 8), { p: [Math.cos((i / 8) * TAU) * 0.5, -0.03, Math.sin((i / 8) * TAU) * 0.5] });
     kit.into(fly);
-    this.heartGlow = new T.MeshBasicMaterial({ color: glowColor(0xc9a4ff, 2) });
+    this.heartGlow = new T.MeshBasicMaterial({ color: glowColor(0xffa4d8, 2) });
     this.heart = new T.Mesh(ball(0.19, 20, 14), this.heartGlow); this.heart.position.y = 0.16; fly.add(this.heart);
     this.arms = Array.from({ length: 6 }, (_, i) => {
       const root = joint(fly, Math.cos((i / 6) * TAU) * 0.28, -0.12, Math.sin((i / 6) * TAU) * 0.28), links = [];
@@ -204,7 +207,7 @@ export class WispModel extends FoeModel {
       for (let n = 0; n < 4; n += 1) { const k = new Kit(); k.add(n % 2 ? m.brass : m.violetMetal, pill(0.05 - n * 0.008, 0.09, 8), { p: [0, -0.07, 0] }); if (n === 3) k.add(m.purple, ball(0.045, 10, 8), { p: [0, -0.16, 0] }); k.into(at); links.push(at); at = joint(at, 0, -0.16, 0); }
       return { links, a: (i / 6) * TAU };
     });
-    this.shieldGlow = new T.MeshBasicMaterial({ color: glowColor(0xcdb8ff, 1.6), transparent: true, opacity: 0.75, side: T.DoubleSide, depthWrite: false });
+    this.shieldGlow = new T.MeshBasicMaterial({ color: glowColor(0xc4d0f0, 1.4), transparent: true, opacity: 0.75, side: T.DoubleSide, depthWrite: false });
     this.shield = joint(fly);
     const hex = []; for (let i = 0; i < 6; i += 1) hex.push([Math.cos((i / 6) * TAU) * 0.33, Math.sin((i / 6) * TAU) * 0.33]);
     const inner = hex.map(([x, y]) => new T.Vector2(x * 0.7, y * 0.7));
@@ -225,7 +228,7 @@ export class WispModel extends FoeModel {
     this.shield.visible = show > 0.02; this.shield.rotation.y = time * 1.8;
     this.panes.forEach((p) => { p.scale.setScalar(0.3 + 0.7 * near + closing * 0.2); p.position.z = 1.25 - 0.47 * near; });
     this.shieldGlow.opacity = 0.75 * show;
-    this.heartGlow.color.copy(glowColor(shut ? 0x6a55a8 : 0xe2c8ff, shut ? 0.8 : 2 + Math.sin(time * 9) * 0.4));
+    this.heartGlow.color.copy(glowColor(shut ? 0x5a5f88 : 0xffb8e0, shut ? 0.8 : 2 + Math.sin(time * 9) * 0.4));
     this.ring.material = shut ? this.marks.shield : this.marks.danger;
   }
 }
@@ -233,7 +236,7 @@ export class WispModel extends FoeModel {
 export class MineModel extends FoeModel {
   constructor(m, marks) {
     super(m, marks, 3.2);
-    this.ring.material = marks.mine;
+    this.mark = marks.mine;
     const { body } = this, core = joint(body, 0, 0.62, 0), kit = new Kit(), shell = new Shell(0.46, 0.46, 0.46, 2.15);
     this.core = core;
     this.fuse = new T.MeshBasicMaterial({ color: glowColor(0xff3524, 2) });
@@ -266,7 +269,7 @@ const MODELS = { scarab: ScarabModel, stinger: StingerModel, sever: SeverModel, 
 export class FoeCast {
   constructor(scene, mats) {
     this.scene = scene; this.mats = mats; this.marks = makeMarkers(); this.idle = {}; this.shown = new Map(); this.leaving = []; this.shapes = {};
-    const need = { scarab: 21, stinger: 4, sever: 3, wisp: 4, mine: 3 }; // the most ever alive at once in 270 runs, plus those still being carried off
+    const need = { scarab: 24, stinger: 4, sever: 3, wisp: 4, mine: 3 }; // the most ever alive at once in 200 runs, plus those still being carried off
     for (const [kind, n] of Object.entries(need)) this.idle[kind] = Array.from({ length: n }, () => this.build(kind));
   }
 
@@ -277,7 +280,8 @@ export class FoeCast {
     model.root.visible = false; this.scene.add(model.root); return model;
   }
 
-  sync(foes, time) {
+  /** `held` is the set of ids that closing now would catch: they wear mint brackets instead of the hostile ring. */
+  sync(foes, time, held = null) {
     const alive = new Set();
     for (const foe of foes) {
       if (foe.gone) continue;
@@ -285,20 +289,25 @@ export class FoeCast {
       let model = this.shown.get(foe.id);
       if (!model) { model = this.idle[foe.kind].pop() ?? this.build(foe.kind); model.kind = foe.kind; model.root.visible = true; this.shown.set(foe.id, model); }
       model.place(foe, time);
+      const inside = Boolean(held?.has(foe.id)), size = model.ringSize * (inside ? 1.3 + 0.08 * Math.sin(time * 12) : 1);
+      if (foe.kind !== 'mine') model.ring.scale.setScalar(size);
+      if (inside) { model.ring.material = this.marks.locked; model.ring.visible = true; model.ring.rotation.y = 0; }
     }
     for (const [id, model] of this.shown) if (!alive.has(id)) { model.root.visible = false; this.idle[model.kind].push(model); this.shown.delete(id); }
   }
 
-  /** A captured machine is whirled into the middle of the circuit and shrinks to nothing. */
+  /** A captured machine jolts up where it stands, still bracketed, then is whirled into the middle of the circuit and shrinks to nothing. */
   capture(id, x, z) {
     const model = this.shown.get(id); if (!model) return;
-    this.shown.delete(id); this.leaving.push({ model, x, z, t: 0, fromX: model.root.position.x, fromZ: model.root.position.z }); model.ring.visible = false;
+    this.shown.delete(id); this.leaving.push({ model, x, z, t: 0, fromX: model.root.position.x, fromZ: model.root.position.z }); model.ring.material = this.marks.locked; model.ring.visible = true; model.ring.rotation.y = 0; model.ring.scale.setScalar(model.ringSize * 1.3);
   }
 
   updateLeaving(dt) {
     this.leaving = this.leaving.filter((l) => {
-      l.t += dt / 0.34; const t = Math.min(1, l.t), e = t * t, { root, body } = l.model;
-      root.position.set(l.fromX + (l.x - l.fromX) * e, 0, l.fromZ + (l.z - l.fromZ) * e); body.position.y = Math.sin(t * Math.PI * 0.6) * 1.1; body.rotation.y += dt * (8 + 26 * t); body.scale.setScalar(Math.max(0.01, (1 + 0.25 * Math.sin(t * Math.PI)) * (1 - e)));
+      l.t += dt / 0.6; const t = Math.max(0, Math.min(1, (l.t - 0.42) / 0.58)), e = t * t, { root, body, ring } = l.model;
+      if (l.t < 0.42) { const up = l.t / 0.42; body.position.y = 0.55 * Math.sin(up * Math.PI * 0.5); body.rotation.z = 0.3 * Math.sin(up * 34) * (1 - up); body.scale.setScalar(1 + 0.18 * Math.sin(up * Math.PI)); return true; }
+      ring.visible = false;
+      root.position.set(l.fromX + (l.x - l.fromX) * e, 0, l.fromZ + (l.z - l.fromZ) * e); body.position.y = 0.55 + Math.sin(t * Math.PI * 0.6) * 0.6; body.rotation.y += dt * (8 + 26 * t); body.scale.setScalar(Math.max(0.01, (1 + 0.25 * Math.sin(t * Math.PI)) * (1 - e)));
       if (t < 1) return true;
       root.visible = false; this.idle[l.model.kind].push(l.model); return false;
     });

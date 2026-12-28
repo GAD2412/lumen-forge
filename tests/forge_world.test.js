@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ForgeWorld } from '../game/src/forge_world.js';
 import { Autopilot, SKILL } from '../game/src/autopilot.js';
 import { makeFoe } from '../game/src/foe_minds.js';
-import { ARENA_RADIUS, CHAIN, MINE, PLAYER, RELAY, REWARD, RUN_SECONDS, SPAWN, STEP, TRAIL } from '../game/src/forge_rules.js';
+import { ARENA_RADIUS, CHAIN, CONDUIT, ECLIPSE, MINE, PLAYER, RELAY, REWARD, RUN_SECONDS, SPAWN, STEP, TRAIL } from '../game/src/forge_rules.js';
 
 /** A world with nobody in it and a director that never sends anyone. */
 function quietWorld() {
@@ -48,50 +48,85 @@ test('an old trail stops closing loops', () => {
 test('group bonus and chain multiplier follow the published formula and cap at x8', () => {
   const w = quietWorld();
   for (const kind of ['scarab', 'scarab', 'stinger']) place(w, kind, 0, 0);
-  w.completeCircuit(box(2), { x: 0, z: 0 }, false);
+  w.completeCircuit(box(2), { x: 0, z: 0 });
   assert.equal(w.score, Math.round(400 * 1.24)); assert.equal(w.chain, 2);
-  for (let i = 0; i < 12; i += 1) { place(w, 'scarab', 0, 0); w.completeCircuit(box(2), { x: 0, z: 0 }, false); }
+  for (let i = 0; i < 12; i += 1) { place(w, 'scarab', 0, 0); w.completeCircuit(box(2), { x: 0, z: 0 }); }
   assert.equal(w.chain, CHAIN.max);
   hold(w, [[0, 0, CHAIN.window + 0.1]]); assert.equal(w.chain, 1);
 });
 test('an enemy on the drawn line counts, one clearly outside does not', () => {
   const w = quietWorld();
   place(w, 'scarab', 2.1, 0); place(w, 'scarab', 2.6, 0);
-  w.completeCircuit(box(2), { x: 0, z: 0 }, false);
+  w.completeCircuit(box(2), { x: 0, z: 0 });
   assert.equal(w.stats.captured, 1);
 });
 test('a shielded wisp is not captured; an open one is', () => {
   const w = quietWorld(); const f = place(w, 'wisp', 0, 0, { stun: 0, state: 'shut' });
-  w.completeCircuit(box(2), { x: 0, z: 0 }, false); assert.equal(w.stats.captured, 0); assert.equal(seen(w, 'deflect').length, 1);
-  f.state = 'open'; w.completeCircuit(box(2), { x: 0, z: 0 }, false); assert.equal(w.stats.captured, 1);
+  w.completeCircuit(box(2), { x: 0, z: 0 }); assert.equal(w.stats.captured, 0); assert.equal(seen(w, 'deflect').length, 1);
+  f.state = 'open'; w.completeCircuit(box(2), { x: 0, z: 0 }); assert.equal(w.stats.captured, 1);
 });
 test('a mine spoils the capture and the chain but costs no integrity', () => {
   const w = quietWorld(); w.chain = 4;
   place(w, 'mine', 0.5, 0, { age: MINE.arm + 1 }); const f = place(w, 'scarab', 0, 0);
-  w.completeCircuit(box(2), { x: 0, z: 0 }, false);
+  w.completeCircuit(box(2), { x: 0, z: 0 });
   assert.equal(w.score, 0); assert.equal(w.chain, 1); assert.ok(!f.gone); assert.equal(w.kilo.integrity, PLAYER.integrity); assert.equal(seen(w, 'spoiled').length, 1);
 });
 test('a relay needs captured enemies, restores once and pays once', () => {
-  const w = quietWorld(), r = w.relays[1], around = () => w.completeCircuit(box(2, r.x, r.z), { x: r.x, z: r.z }, false);
+  const w = quietWorld(), r = w.relays[1], around = () => w.completeCircuit(box(2, r.x, r.z), { x: r.x, z: r.z });
   around(); assert.equal(r.cells, 0, 'an empty loop does not charge it');
   for (let i = 0; i < RELAY.cells; i += 1) { place(w, 'scarab', r.x, r.z); around(); }
   assert.ok(r.live); assert.equal(w.tally.relays, REWARD.relay);
   place(w, 'scarab', r.x, r.z); around(); assert.equal(w.tally.relays, REWARD.relay); assert.equal(seen(w, 'relay').length, 1);
 });
-test('crossing one live wire twice closes a circuit through it; a dead wire does nothing', () => {
+test('crossing one live conduit twice closes a circuit through it; a dead one does nothing', () => {
   for (const live of [true, false]) {
-    const w = quietWorld(), r = w.relays[0]; r.live = live; // the wire runs from the star to (0, -6.1)
-    w.kilo.x = -0.6; w.kilo.z = -4.6; w.restartTrail(-0.6, -4.6); place(w, 'scarab', 1.2, -3.2);
-    hold(w, [[1, 0, 0.42], [0, 1, 0.36], [-1, 0, 0.42]]);
-    assert.equal(w.stats.captured, live ? 1 : 0); assert.equal(w.stats.wireCircuits, live ? 1 : 0);
+    const w = quietWorld(), r = w.relays[0]; r.live = live; // the conduit runs from the star to (0, -5.5)
+    w.kilo.x = -0.6; w.kilo.z = -4.3; w.restartTrail(-0.6, -4.3); place(w, 'scarab', 1.2, -3.2);
+    hold(w, [[1, 0, 0.42]]); assert.equal(w.anchors.length, live ? 1 : 0); assert.equal(seen(w, 'anchor').length, live ? 1 : 0);
+    hold(w, [[0, 1, 0.3], [-1, 0, 0.42]]);
+    assert.equal(w.stats.captured, live ? 1 : 0); assert.equal(w.stats.living, live ? 1 : 0);
+    if (live) { assert.equal(w.score, 100 * CONDUIT.power[1]); assert.equal(w.anchors.length, 1, 'the closing crossing ties the next line'); }
   }
 });
-test('two different live wires close through the star', () => {
-  const w = quietWorld(); w.relays.forEach((r) => { r.live = true; });
-  w.kilo.x = 1; w.kilo.z = 3.4; w.restartTrail(1, 3.4); place(w, 'scarab', 1.4, -1.2);
-  w.kilo.x = 4.4; w.kilo.z = 3.4; w.restartTrail(4.4, 3.4);
-  hold(w, [[0, -1, 0.95], [-1, -1, 0.3], [-1, 0, 0.6]]);
-  assert.equal(w.stats.captured, 1); assert.ok(w.stats.wireCircuits >= 1);
+test('two different live conduits close through the star, and are worth more', () => {
+  const w = quietWorld(); w.relays[0].live = w.relays[1].live = true;
+  w.kilo.x = -0.5; w.kilo.z = -3; w.restartTrail(-0.5, -3); place(w, 'scarab', 1.6, -1.2);
+  hold(w, [[1, 0, 0.5], [0, 1, 0.8]]);
+  assert.equal(w.stats.captured, 1); assert.equal(w.score, 100 * CONDUIT.power[2]);
+  assert.deepEqual(seen(w, 'circuit')[0].via, [0, 1]);
+});
+test('going back and forth over a conduit with nothing in between earns nothing', () => {
+  const w = quietWorld(); w.relays[0].live = true; w.kilo.x = -1.5; w.kilo.z = -3; w.restartTrail(-1.5, -3);
+  for (let i = 0; i < 12; i += 1) hold(w, [[i % 2 ? -1 : 1, i % 4 < 2 ? 0.4 : -0.4, 0.4]]);
+  assert.equal(w.score, 0); assert.equal(w.chain, 1); assert.equal(w.stats.circuits, 0);
+});
+test('line tied to a live conduit outlasts loose line, then lets go', () => {
+  const w = quietWorld(); w.relays[0].live = true; w.kilo.x = -1; w.kilo.z = -3; w.restartTrail(-1, -3);
+  hold(w, [[1, 0, 0.5], [0, 0, TRAIL.life + 0.5]]);
+  assert.ok(w.trail.length > 2 && w.trail.every((p) => p.s >= w.anchors[0].s), 'only the tied part is left');
+  hold(w, [[0, 0, CONDUIT.hold - TRAIL.life]]); assert.equal(w.anchors.length, 0); assert.ok(w.trail.length <= 1); assert.equal(seen(w, 'anchorLost').length, 1);
+});
+test('a small empty loop does not cost the rest of the line', () => {
+  const w = quietWorld(); w.kilo.x = -4; w.kilo.z = 3; w.restartTrail(-4, 3);
+  hold(w, [[1, 0, 0.8]]); const before = w.trail.length;
+  hold(w, [[0, -1, 0.25], [-1, 0, 0.25], [0, 1, 0.4]]);
+  assert.equal(seen(w, 'circuit').length, 0); assert.ok(w.trail.length > before / 2); assert.equal(w.trail[0].x, -4);
+});
+test('a Living Circuit feeds the nearest dormant relay; a plain loop has to go round it', () => {
+  const w = quietWorld(); w.relays[0].live = true;
+  place(w, 'scarab', 0, 0); w.completeCircuit(box(2), { x: 1, z: 1 }); assert.ok(w.relays.every((r) => r.live || r.cells === 0));
+  place(w, 'scarab', 0, 0); w.completeCircuit(box(2), { x: 1, z: 1 }, [0]); assert.equal(w.relays[1].cells, 1);
+});
+test('the preview marks exactly what a clean finish then catches', () => {
+  const w = quietWorld(); w.kilo.x = -1.6; w.kilo.z = 1.6; w.restartTrail(-1.6, 1.6);
+  const inside = place(w, 'scarab', 0, 0); place(w, 'scarab', 4.5, 0);
+  hold(w, [[1, 0, 0.42], [0, -1, 0.42], [-1, 0, 0.42]]); assert.deepEqual(w.preview()?.held, [inside.id]);
+  hold(w, [[0, 1, 0.6]]); assert.equal(w.stats.captured, 1); assert.ok(inside.gone); assert.equal(w.preview(), null);
+});
+test('coming back to line that has just run out is explained', () => {
+  const w = quietWorld(); w.kilo.x = -2; w.kilo.z = 1.5; w.restartTrail(-2, 1.5); place(w, 'scarab', 0, 0);
+  hold(w, [[1, 0, 0.5], [0, -1, 0.4], [-1, 0, 0.35], [0, 0, TRAIL.life - 1.4], [0, 1, 0.6]]);
+  assert.equal(w.stats.captured, 0); assert.equal(seen(w, 'late').length, 1);
 });
 test('a sever cuts only the older part of the trail', () => {
   const w = quietWorld(); hold(w, [[1, 0, 0.6]]);
@@ -104,17 +139,27 @@ test('several enemies touching KILO at once cost one segment, then mercy holds',
   w.step(STEP, 0, 0); assert.equal(w.kilo.integrity, PLAYER.integrity - 1); assert.equal(w.chain, 1);
   hold(w, [[0, 0, PLAYER.mercy - 0.1]]); assert.equal(w.kilo.integrity, PLAYER.integrity - 1);
 });
-test('the guardian is only hurt while open, and falls to several circuits', () => {
-  const w = quietWorld(); w.summonGuardian(); const g = w.guardian; const hit = () => { g.recoil = 0; w.completeCircuit(box(3), { x: 0, z: 0 }, false); };
-  g.state = 'charge'; hit(); assert.equal(g.health, 6);
-  g.state = 'open'; let hits = 0; while (w.guardian) { hit(); hits += 1; } assert.equal(hits, 6); assert.equal(w.tally.guardian, REWARD.guardian);
+test('the guardian is only hurt while open, and harder by a Living Circuit', () => {
+  const w = quietWorld(); w.summonGuardian(); const g = w.guardian, hit = (via) => { g.recoil = 0; w.completeCircuit(box(3, g.x, g.z), { x: 0, z: 0 }, via); };
+  g.state = 'charge'; hit(); assert.equal(g.health, ECLIPSE.health);
+  g.state = 'open'; hit(); assert.equal(g.health, ECLIPSE.health - 1); hit([0]); assert.equal(g.health, ECLIPSE.health - 1 - CONDUIT.strike);
+  while (w.guardian) hit(); assert.equal(w.tally.guardian, REWARD.guardian);
+});
+test('the guardian is solid: KILO slides round it unhurt, and is hurt only by its strikes', () => {
+  const w = quietWorld(); w.summonGuardian(); const g = w.guardian; g.state = 'open'; g.clock = -99; w.kilo.x = g.x; w.kilo.z = g.z + 4;
+  hold(w, [[0, -1, 1]]); assert.ok(Math.hypot(w.kilo.x - g.x, w.kilo.z - g.z) >= ECLIPSE.radius); assert.equal(w.stats.hits, 0);
+});
+test('scarabs do not walk over the drawn line', () => {
+  const w = quietWorld(); w.kilo.x = 5; w.kilo.z = 5; w.restartTrail(-3, 0); for (let i = 1; i < 40; i += 1) w.pushTrailPoint(-3 + i * 0.16, 0);
+  const swarm = { x: 0, z: -3, tx: 0, tz: -3, wait: 99, spread: 0 }; w.swarms.push(swarm); const f = place(w, 'scarab', 0, 2, { stun: 0, swarm, slot: 0 });
+  hold(w, [[0, 0, 2.5]]); assert.ok(f.z > 0);
 });
 test('ignition needs three relays and a fallen guardian, happens once, and doubles what follows', () => {
   const w = quietWorld(); w.relays.forEach((r) => { r.live = true; });
-  w.completeCircuit(box(3), { x: 0, z: 0 }, false); assert.ok(!w.ignited);
-  w.guardianDown = true; w.completeCircuit(box(3), { x: 0, z: 0 }, false); assert.ok(w.ignited);
-  w.completeCircuit(box(3), { x: 0, z: 0 }, false); assert.equal(w.tally.ignition, REWARD.ignition);
-  const before = w.score; w.chain = 1; place(w, 'scarab', 0, 0); w.completeCircuit(box(3), { x: 0, z: 0 }, false); assert.equal(w.score - before, 200);
+  w.completeCircuit(box(3), { x: 0, z: 0 }); assert.ok(!w.ignited);
+  w.guardianDown = true; w.completeCircuit(box(3), { x: 0, z: 0 }); assert.ok(w.ignited);
+  w.completeCircuit(box(3), { x: 0, z: 0 }); assert.equal(w.tally.ignition, REWARD.ignition);
+  const before = w.score; w.chain = 1; place(w, 'scarab', 0, 0); w.completeCircuit(box(3), { x: 0, z: 0 }); assert.equal(w.score - before, 200);
 });
 test('a full run lasts sixty seconds and pays the survival bonuses', () => {
   const hiding = quietWorld(); hold(hiding, [[0, 0, RUN_SECONDS + 1]]);

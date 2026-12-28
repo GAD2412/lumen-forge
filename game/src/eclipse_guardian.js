@@ -5,11 +5,12 @@ import { glowColor } from './material_shop.js';
 import { ECLIPSE } from './forge_rules.js';
 
 const TAU = Math.PI * 2;
+const INVITE = 2.75; // where the circling arrows run, in world units
 const HULL = new Shell(0.98, 0.98, 0.98, 2.2);
 
 export class EclipseModel {
   constructor(m) {
-    this.root = new T.Group(); this.root.scale.setScalar(1.28);
+    this.root = new T.Group(); this.root.scale.setScalar(1.1);
     this.body = joint(this.root, 0, 2.0, 0);
     this.tilt = joint(this.body);
     this.eye = new T.MeshBasicMaterial({ color: glowColor(0xff2f86, 2) });
@@ -21,6 +22,12 @@ export class EclipseModel {
     this.arms = [1, -1].map((s) => this.buildArm(m, s));
     this.shieldGlow = new T.MeshBasicMaterial({ color: glowColor(0xff5a9c, 0.9), transparent: true, opacity: 0.2, wireframe: true, depthWrite: false, blending: T.AdditiveBlending });
     this.shield = new T.Mesh(new T.IcosahedronGeometry(1.75, 2), this.shieldGlow); this.tilt.add(this.shield);
+    // On the floor: the edge of its solid footprint, and, while the core is open, arrows running round it.
+    this.foot = new T.Mesh(new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { uTime: { value: 0 }, uOpen: { value: 0 }, uLand: { value: 1 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }', fragmentShader: `uniform float uTime; uniform float uOpen; uniform float uLand; varying vec2 vUv; void main(){ vec2 p = (vUv * 2.0 - 1.0) * ${INVITE.toFixed(2)}; float r = length(p), a = atan(p.y, p.x);
+      float edge = smoothstep(0.09, 0.03, abs(r - ${ECLIPSE.radius.toFixed(2)})) * (0.5 + 0.5 * step(0.3, fract(a * 2.5465 + uTime * 0.4)));
+      float turn = fract(a * 1.2732 - uTime * 0.9), across = abs(r - ${(INVITE - 0.35).toFixed(2)}), arrow = step(across, 0.24 * turn) * step(0.42, turn) * step(turn, 0.95);
+      vec3 c = mix(vec3(1.5,0.2,0.3), vec3(1.6,1.3,0.7), uOpen) * edge * uLand + vec3(1.6,1.45,1.0) * arrow * uOpen; gl_FragColor = vec4(c, 1.0); }` }));
+    this.foot.scale.setScalar(INVITE / 1.1); this.root.add(this.foot);
     this.flash = 0;
   }
 
@@ -88,6 +95,8 @@ export class EclipseModel {
   place(g, time) {
     const arriving = g.state === 'arrive' ? Math.min(1, g.clock / ECLIPSE.descend) : 1, ease = 1 - (1 - arriving) ** 3;
     this.root.position.set(g.x, (1 - ease) * 13, g.z);
+    this.foot.position.y = 0.06 - this.root.position.y / 1.1; const mark = this.foot.material.uniforms; mark.uTime.value = time; mark.uLand.value = 0.4 + 0.6 * ease;
+    mark.uOpen.value += ((g.state === 'open' ? 1 : 0) - mark.uOpen.value) * 0.2;
     const open = g.state === 'open', charge = g.state === 'charge' ? g.clock / ECLIPSE.telegraph : 0;
     this.body.position.y = 2.0 + Math.sin(time * 1.5) * 0.12 - (open ? 0.35 : 0);
     this.tilt.rotation.set((open ? 0.34 : -0.08) + Math.sin(time * 1.1) * 0.05, Math.sin(time * 0.7) * 0.22, Math.sin(time * 0.9) * 0.05 + (g.recoil > 0 ? Math.sin(time * 60) * 0.09 : 0));

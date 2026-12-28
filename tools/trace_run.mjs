@@ -9,7 +9,7 @@ while (!world.over) {
   const d = pilot.decide(world, STEP);
   world.step(STEP, d.x, d.z);
   for (const e of world.events) {
-    if (['tick', 'spawn', 'warn', 'dash', 'shield', 'tether'].includes(e.type)) continue;
+    if (['tick', 'spawn', 'warn', 'dash', 'shield', 'anchor'].includes(e.type)) continue;
     const { type, time, poly, caught, lost, ...rest } = e;
     console.log(time.toFixed(2).padStart(6), type.padEnd(12), caught ? `caught ${caught.map((c) => c.kind).join(',') || '-'}` : '', JSON.stringify(rest, (_, v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : v)));
   }

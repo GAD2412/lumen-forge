@@ -1,8 +1,10 @@
 // What each enemy wants, and how it warns before it acts. Movement only: damage and capture live in forge_world.js.
-import { ARENA_RADIUS, ECLIPSE, FOES, MINE, RELAY, SEVER, SPAWN, STINGER, TRAIL, WISP } from './forge_rules.js';
-import { distanceToSegment } from './loop_geometry.js';
+import { ARENA_RADIUS, ECLIPSE, FOES, MINE, RELAY, RUN_SECONDS, SCARAB, SEVER, SPAWN, STINGER, TRAIL, WISP, YIELD } from './forge_rules.js';
+import { crossSegments, distanceToSegment } from './loop_geometry.js';
 
 const TAU = Math.PI * 2;
+/** A [start, end] pair of numbers that changes evenly over the run. */
+const over = ([a, b], world) => a + (b - a) * (world.time / RUN_SECONDS);
 
 export function makeFoe(world, kind, x, z, extra = {}) {
   return {
@@ -28,24 +30,33 @@ function turnTo(foe, angle, amount) {
 
 const setState = (foe, state) => { foe.state = state; foe.clock = 0; };
 
+/** The push that takes a machine sideways out of the lane KILO is flying down, not ahead of him. */
+function stepAside(world, foe, power) {
+  const { vx, vz, x, z } = world.kilo, speed = Math.hypot(vx, vz);
+  if (speed < 2) return { x: 0, z: 0 };
+  const ux = vx / speed, uz = vz / speed, dx = foe.x - x, dz = foe.z - z, ahead = dx * ux + dz * uz, side = dz * ux - dx * uz;
+  if (ahead < -0.2 || ahead > SCARAB.sight || Math.abs(side) > SCARAB.lane) return { x: 0, z: 0 };
+  const k = (side < 0 ? -1 : 1) * power * (1 - (Math.abs(side) / SCARAB.lane) * 0.6);
+  return { x: -uz * k, z: ux * k };
+}
+
 function scarabMind(world, foe, dt) {
   const swarm = foe.swarm;
-  const pace = 1.4 + 1.1 * (world.time / 60);
   const a = foe.slot * TAU + world.time * 0.5;
   const tx = swarm.x + Math.cos(a) * swarm.spread, tz = swarm.z + Math.sin(a) * swarm.spread;
   const dx = tx - foe.x, dz = tz - foe.z, d = Math.hypot(dx, dz) || 1;
-  const v = Math.min(pace * 1.35, d * 2.4);
-  // Scarabs shy away from KILO, less and less as the run goes on: a careful pass herds them into the loop.
+  const v = Math.min(over(SCARAB.pace, world) * 1.35, d * 2.4);
   const kx = foe.x - world.kilo.x, kz = foe.z - world.kilo.z, near = Math.hypot(kx, kz) || 1;
-  const shy = near < 2 ? (2 - near) * (5 - 3.6 * (world.time / 60)) * Math.min(1, Math.hypot(world.kilo.vx, world.kilo.vz) / 5) : 0; // standing still scares nothing
+  const shy = near < SCARAB.shy ? (SCARAB.shy - near) * over(SCARAB.push, world) * Math.min(1, Math.hypot(world.kilo.vx, world.kilo.vz) / 5) : 0;
+  const lane = stepAside(world, foe, over(SCARAB.dodge, world));
   // Bodies keep a shell's width apart, so a swarm reads as a count and not as a heap.
   let px = 0, pz = 0;
   for (const other of world.foes) {
     if (other === foe || other.kind !== 'scarab') continue;
     const ox = foe.x - other.x, oz = foe.z - other.z, gap = Math.hypot(ox, oz);
-    if (gap < 1.25 && gap > 0.001) { const push = ((1.25 - gap) * 5) / gap; px += ox * push; pz += oz * push; }
+    if (gap < SCARAB.gap && gap > 0.001) { const push = ((SCARAB.gap - gap) * 11) / gap; px += ox * push; pz += oz * push; }
   }
-  steer(foe, (dx / d) * v + (kx / near) * shy + px, (dz / d) * v + (kz / near) * shy + pz, 6, dt);
+  steer(foe, (dx / d) * v + (kx / near) * shy + px + lane.x, (dz / d) * v + (kz / near) * shy + pz + lane.z, SCARAB.grip, dt);
 }
 
 /** A swarm drifts between places worth fighting over: dormant relays, KILO, or a random spot. */
@@ -60,7 +71,7 @@ export function moveSwarms(world, dt) {
         const r = dormant[Math.floor(world.random() * dormant.length)];
         const a = world.random() * TAU;
         swarm.tx = r.x + Math.cos(a) * 1.9; swarm.tz = r.z + Math.sin(a) * 1.9;
-      } else if (roll < 0.42 + 0.14 + 0.14 * (world.time / 60)) {
+      } else if (roll < 0.42 + over(SCARAB.hunt, world)) {
         swarm.tx = world.kilo.x; swarm.tz = world.kilo.z;
       } else {
         const a = world.random() * TAU, d = Math.sqrt(world.random()) * 6.8;
@@ -84,7 +95,7 @@ function stingerMind(world, foe, dt) {
     if (foe.clock > 1.1 + foe.seed && d < STINGER.range) { setState(foe, 'aim'); world.emit('warn', { x: foe.x, z: foe.z, kind: 'stinger' }); }
   } else if (foe.state === 'aim') {
     steer(foe, 0, 0, 9, dt);
-    if (foe.clock < STINGER.aim * 0.65) foe.aim = Math.atan2(dx, dz); // the line locks before the dash, so it can be dodged
+    if (foe.clock < STINGER.aim * STINGER.lock) foe.aim = Math.atan2(dx, dz); // the line locks before the dash, so it can be dodged
     turnTo(foe, foe.aim, 14 * dt);
     if (foe.clock > STINGER.aim) { setState(foe, 'dash'); world.emit('dash', { x: foe.x, z: foe.z }); }
   } else if (foe.state === 'dash') {
@@ -114,7 +125,8 @@ function severMind(world, foe, dt) {
     const tx = p ? p.x : Math.sin(world.time * 0.35 + foe.seed * 9) * 5, tz = p ? p.z : Math.cos(world.time * 0.3 + foe.seed * 7) * 5;
     const dx = tx - foe.x, dz = tz - foe.z, d = Math.hypot(dx, dz) || 1;
     const pace = p ? SEVER.walk : SEVER.walk * 0.55;
-    steer(foe, (dx / d) * pace, (dz / d) * pace, 4, dt);
+    const lane = stepAside(world, foe, YIELD.sever);
+    steer(foe, (dx / d) * pace + lane.x, (dz / d) * pace + lane.z, 4, dt);
     if (p && d < SEVER.reach * 0.8 && foe.clock > 0.8) { setState(foe, 'aim'); world.emit('warn', { x: foe.x, z: foe.z, kind: 'sever' }); }
   } else if (foe.state === 'aim') {
     steer(foe, 0, 0, 10, dt);
@@ -145,7 +157,8 @@ function wispMind(world, foe, dt) {
   const a = world.time * 0.42 + foe.seed * TAU, d = 3.2 + 2.6 * Math.sin(world.time * 0.23 + foe.seed * 11);
   const dx = Math.cos(a) * d - foe.x, dz = Math.sin(a) * d - foe.z, m = Math.hypot(dx, dz) || 1;
   const v = Math.min(WISP.drift, m);
-  steer(foe, (dx / m) * v, (dz / m) * v, 2, dt);
+  const lane = stepAside(world, foe, YIELD.wisp);
+  steer(foe, (dx / m) * v + lane.x, (dz / m) * v + lane.z, 3, dt);
 }
 
 const MINDS = { scarab: scarabMind, stinger: stingerMind, sever: severMind, wisp: wispMind };
@@ -162,12 +175,29 @@ export function moveFoe(world, foe, dt) {
     foe.clock += dt;
     MINDS[foe.kind](world, foe, dt);
   }
+  const from = { x: foe.x, z: foe.z };
   foe.x += foe.vx * dt; foe.z += foe.vz * dt;
-  keepOnFloor(world, foe);
+  keepOnFloor(world, foe, dt);
+  if (foe.kind === 'scarab' && foe.stun <= 0) fence(world, foe, from);
 }
 
-/** Hold a body inside the rim and outside the relays. */
-export function keepOnFloor(world, body) {
+/** The drawn line is a fence to a scarab: it stops at it and turns back. */
+function fence(world, foe, from) {
+  const { trail } = world;
+  for (let i = 0; i + 1 < trail.length; i += 1) {
+    if (Math.abs(trail[i].x - foe.x) > 0.6 || Math.abs(trail[i].z - foe.z) > 0.6 || !crossSegments(from, foe, trail[i], trail[i + 1])) continue;
+    foe.x = from.x; foe.z = from.z; foe.vx *= -0.4; foe.vz *= -0.4;
+    return;
+  }
+}
+
+/** Hold a body inside the rim and outside the relays and the guardian, which pushes rather than teleports. */
+export function keepOnFloor(world, body, dt) {
+  const g = world.guardian;
+  if (g) {
+    const dx = body.x - g.x, dz = body.z - g.z, d = Math.hypot(dx, dz) || 1, room = ECLIPSE.radius + body.radius * 0.8;
+    if (d < room) { const push = Math.min(room - d, 14 * dt); body.x += (dx / d) * push; body.z += (dz / d) * push; }
+  }
   for (const r of world.relays) {
     const dx = body.x - r.x, dz = body.z - r.z, d = Math.hypot(dx, dz), room = RELAY.radius + body.radius * 0.8;
     if (d < room && d > 1e-6) { body.x = r.x + (dx / d) * room; body.z = r.z + (dz / d) * room; }
@@ -178,18 +208,21 @@ export function keepOnFloor(world, body) {
 
 export const mineArmed = (foe) => foe.age > MINE.arm;
 
-/** The guardian: telegraph, strike, then an opening long enough to be circled. */
+export const perchPoint = (i) => ({ x: Math.cos(ECLIPSE.perches[i]) * ECLIPSE.perch, z: Math.sin(ECLIPSE.perches[i]) * ECLIPSE.perch });
+
+/** The guardian: telegraph, strike, then stand open long enough to be circled, then glide to its other perch. */
 export function moveGuardian(world, dt) {
   const g = world.guardian;
   g.clock += dt; g.age += dt; g.recoil = Math.max(0, g.recoil - dt);
-  const tx = Math.sin(g.age * 0.5) * 2.4, tz = Math.sin(g.age * 0.77) * 1.8 - 0.4;
-  const pace = g.state === 'open' ? 0.35 : 1.1;
-  const dx = tx - g.x, dz = tz - g.z, d = Math.hypot(dx, dz) || 1;
-  if (g.state !== 'arrive') { g.x += (dx / d) * Math.min(d, pace * dt); g.z += (dz / d) * Math.min(d, pace * dt); }
   if (g.state === 'arrive' && g.clock > ECLIPSE.descend) startAttack(world, g);
   else if (g.state === 'charge' && g.clock > ECLIPSE.telegraph) { setState(g, 'strike'); world.emit('strike', { attack: g.attack, x: g.x, z: g.z }); }
   else if (g.state === 'strike' && g.clock > ECLIPSE.strike) { setState(g, 'open'); world.emit('exposed', { x: g.x, z: g.z }); }
-  else if (g.state === 'open' && g.clock > ECLIPSE.open + ECLIPSE.openPerRelay * world.relaysLive) startAttack(world, g);
+  else if (g.state === 'open' && g.clock > ECLIPSE.open + ECLIPSE.openPerRelay * world.relaysLive) { g.perch = 1 - g.perch; g.from = { x: g.x, z: g.z }; setState(g, 'glide'); }
+  else if (g.state === 'glide') {
+    const t = Math.min(1, g.clock / ECLIPSE.glide), k = t * t * (3 - 2 * t), to = perchPoint(g.perch);
+    g.x = g.from.x + (to.x - g.from.x) * k; g.z = g.from.z + (to.z - g.from.z) * k;
+    if (t >= 1) startAttack(world, g);
+  }
 }
 
 function startAttack(world, g) {
