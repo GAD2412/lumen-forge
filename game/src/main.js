@@ -1,0 +1,131 @@
+// LUMEN FORGE: a 60-second arcade run. This file only conducts: rules, picture, sound and screens live in their own files.
+import { RUN_SECONDS, STEP } from './forge_rules.js';
+import { ForgeWorld } from './forge_world.js';
+import { ArrowInput } from './arrow_input.js';
+import { ForgeHud } from './forge_hud.js';
+import { ForgeSound } from './forge_sound.js';
+import { ForgeStage } from './forge_stage.js';
+import { ForgeView } from './forge_view.js';
+import { TitleScene } from './title_scene.js';
+import { stageShot } from './shot_scenes.js';
+
+const params = new URLSearchParams(location.search);
+const BEST_KEY = 'lumen-forge-best';
+const readBest = () => { try { return Math.max(0, Number(localStorage.getItem(BEST_KEY)) || 0); } catch { return 0; } };
+const saveBest = (n) => { try { localStorage.setItem(BEST_KEY, String(n)); } catch { /* private mode: the record lasts until the tab closes */ } };
+
+export class LumenForge {
+  constructor() {
+    this.stage = new ForgeStage(document.getElementById('forge'), { quality: params.get('quality') ?? 'high' });
+    this.view = new ForgeView(this.stage); this.scene = new TitleScene(this.view); this.sound = new ForgeSound();
+    this.hud = new ForgeHud(document.getElementById('hud'), (what) => this.act(what));
+    this.world = new ForgeWorld(1); this.best = readBest(); this.view.onRelay = () => this.sound.cue('relay');
+    this.input = new ArrowInput((e) => this.key(e), () => this.pause(true));
+    this.view.warm(); this.screen = null; this.paused = false; this.slow = 0; this.late = 0; this.frames = [];
+    addEventListener('resize', () => { this.stage.resize(); if (this.screen !== 'play') this.scene.layout(); });
+    this.goTitle();
+  }
+
+  // ---- screens -----------------------------------------------------------------------------------------------
+
+  goTitle() { this.screen = 'title'; this.view.reset(); this.scene.show('title'); this.hud.show('title'); this.hud.setBest(this.best); this.sound.setHum(0, 1); this.sound.play(-1); }
+
+  start(seed = Math.floor(Math.random() * 2 ** 31)) {
+    this.world.reset(seed); this.view.reset(); this.scene.show(null); this.hud.show('play'); this.screen = 'play'; this.running = false; this.debt = 0; this.after = 0; this.paused = false; this.hud.el.pause.hidden = true;
+    this.sound.wake(); this.sound.cue('start'); this.sound.play(0); this.hud.say('Hold an arrow key to begin.');
+  }
+
+  finish() {
+    const r = this.world.report(), record = r.score > this.best; if (record) { this.best = r.score; saveBest(r.score); }
+    this.screen = 'results'; this.scene.show(r.survived ? 'won' : 'lost'); this.hud.show('results'); this.hud.setBest(0); this.hud.results(r, this.best, record);
+    this.sound.play(-1); this.sound.cue(r.survived ? 'won' : 'lost'); if (record) setTimeout(() => this.sound.cue('record'), 900); this.shownAt = performance.now();
+  }
+
+  act(what) {
+    this.sound.wake(); this.sound.play(this.sound.phase);
+    if (what === 'start') this.start(); else if (what === 'title') { this.sound.cue('ui'); this.goTitle(); } else if (what === 'sound') this.hud.setSound(this.sound.toggle());
+  }
+
+  key(e) {
+    const go = e.code === 'Enter' || e.code === 'Space';
+    if (e.code === 'KeyM') this.act('sound');
+    else if (this.paused) { if (go || e.code === 'Escape' || e.code.startsWith('Arrow')) this.pause(false); }
+    else if (this.screen === 'play') { if (e.code === 'Escape' || e.code === 'KeyP') this.pause(true); }
+    else if (go && !e.target.closest?.('button') && !(this.screen === 'results' && performance.now() - this.shownAt < 500)) this.act('start');
+    else if (e.code === 'Escape' && this.screen === 'results') this.act('title');
+  }
+
+  pause(on) {
+    if (this.shot || (on && (this.screen !== 'play' || this.after > 0))) { return; }
+    this.paused = on; this.hud.el.pause.hidden = !on; this.sound.hush(on);
+  }
+
+  // ---- the run -----------------------------------------------------------------------------------------------
+
+  /** The one line of advice that matters most at this moment, until the player has shown they know it. */
+  advice() {
+    const w = this.world, s = w.stats;
+    if (!this.running) return 'Hold an <em>arrow key</em> to begin';
+    if (w.over) return '';
+    if (w.ignitable) return 'The star is open. <em>Circle it</em> to reignite it';
+    if (w.guardian) return w.guardian.state === 'open' && !w.guardianDown ? 'Its core is open. <em>Circle ECLIPSE</em>' : '';
+    if (s.circuits === 0) return 'Draw a <em>closed loop</em> round the machines';
+    if (w.relaysLive === 0 && w.time < 40) return 'Loop a <em>relay and machines together</em> to restore it';
+    if (w.relaysLive > 0 && s.wireCircuits === 0) return 'The wire is live. <em>Cross it twice</em> to close a loop';
+    return '';
+  }
+
+  hear(e) {
+    const { sound, hud, view, world } = this, at = () => view.project(e.x, 1.4, e.z);
+    switch (e.type) {
+      case 'circuit': { const n = e.caught.length; if (n === 0) { sound.cue('close'); break; } sound.cue('capture', n); if (e.chain > 1) sound.cue('chain', e.chain); const mid = e.caught.reduce((m, c) => ({ x: m.x + c.x / n, z: m.z + c.z / n }), { x: 0, z: 0 }); hud.pop(`+${e.points.toLocaleString('en-US')}`, view.project(mid.x, 1.2, mid.z), e.chain >= 5 ? '#ffc65c' : '#8df1ff', 1 + Math.min(0.9, e.points / 5000)); if (n >= 4) this.slow = 0.055; break; }
+      case 'award': if (e.kind !== 'survive' && e.kind !== 'flawless') hud.pop(`+${e.points.toLocaleString('en-US')}`, view.project(e.x, 2.6, e.z), '#8dffc9', 1.35); break;
+      case 'relay': hud.banner('RELAY RESTORED', e.live === 3 ? 'All three wires are live. The star core is exposed' : 'Its wire is live. One integrity segment mended', '#8dffc9'); this.slow = 0.07; hud.say(`Relay restored. ${e.live} of 3.`); break;
+      case 'charge_relay': sound.cue('feed', e.cells); break;
+      case 'phase': sound.play(e.index); if (e.index < 4) hud.banner(e.name, ['', 'Stingers dash along the marked line', 'Severs cut your trail. Mines spoil a loop', 'Wisps can be caught while their shield is open'][e.index]); break;
+      case 'guardian': sound.cue('guardian'); hud.banner('ECLIPSE', 'Dodge the strike, then circle its open core', '#ff8aa8'); hud.say('Eclipse, the corrupted guardian, has arrived.'); break;
+      case 'guardianHit': sound.cue('guardianHit'); hud.pop('HIT', at(), '#ff9db8', 1.3); this.slow = 0.07; break;
+      case 'guardianDown': sound.cue('guardianDown'); hud.banner('ECLIPSE BROKEN', world.relaysLive === 3 ? 'Circle the star to ignite it' : 'Restore the relays to open the star', '#ffc65c'); this.slow = 0.14; break;
+      case 'ignite': sound.cue('ignite'); hud.banner('STAR REIGNITED', 'Every capture now scores double', '#ffdf9a'); this.slow = 0.16; break;
+      case 'hurt': sound.cue('hurt'); hud.hurt(); this.slow = 0.08; hud.say(`Hit. Integrity ${e.left}.`); break;
+      case 'tick': sound.cue('tick', e.left); break;
+      case 'spoiled': sound.cue('spoiled'); hud.pop('MINE', at(), '#ff7a62', 1.1); break;
+      case 'deflect': sound.cue('deflect'); hud.pop('SHIELDED', at(), '#cdb8ff', 0.85); break;
+      case 'warn': case 'sever': case 'dash': case 'shield': case 'charge': case 'strike': case 'exposed': case 'chainLost': case 'tether': sound.cue(e.type); break;
+      default:
+    }
+  }
+
+  tell() { for (const e of this.world.events) { this.view.answer(e, this.world); this.hear(e); } this.world.events.length = 0; }
+
+  /** Whole fixed steps for the time that has passed; what is left over waits for the next frame. */
+  advance(dt, steer = this.input.direction) {
+    const w = this.world; this.debt += dt;
+    while (this.debt >= STEP && !w.over) { this.debt -= STEP; w.step(STEP, steer.x, steer.z); }
+    this.tell();
+  }
+
+  frame(dt) {
+    if (this.paused) dt = 0;
+    if (this.screen !== 'play') { this.scene.update(dt); this.stage.render(); return; }
+    const w = this.world;
+    if (!this.running && this.input.any) this.running = true;
+    let pace = 1; if (this.slow > 0) { this.slow -= dt; pace = 0.12; }
+    if (this.running && !w.over && dt > 0) this.advance(dt * pace);
+    this.sound.setHum(this.paused || w.over ? 0 : Math.min(1, Math.hypot(w.kilo.vx, w.kilo.vz) / 7.4), w.chain);
+    this.view.draw(dt * (w.over ? 0.35 : Math.max(pace, 0.35)), w); this.hud.update(dt, w, this.advice()); this.stage.render();
+    if (w.over && dt > 0 && (this.after += dt) > (w.survived ? 1.5 : 1.15)) this.finish();
+  }
+
+  loop() {
+    let last = performance.now();
+    const tick = (now) => { const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; this.frame(dt); if (this.onFrame) this.onFrame(now); requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }
+}
+
+const game = new LumenForge();
+await document.fonts.ready;
+if (params.has('shot')) stageShot(game, params); else game.loop();
+if (params.has('debug')) window.lumenForge = game;
+export { RUN_SECONDS };
