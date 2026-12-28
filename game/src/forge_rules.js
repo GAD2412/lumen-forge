@@ -103,7 +103,7 @@ export const ECLIPSE = {
   arrive: 47,
   earliest: 37, // with all three relays back it is drawn out early, and there is more time to break it
   descend: 1.5,
-  health: 8, // each live relay takes one as it lands
+  health: 7, // each live relay takes one as it lands
   loop: [2, 3], // what one loop round its open core tears off: drawn alone, or closed through the network
   slip: 0.75, // after a loop it breaks away this soon, so every layer takes a window of its own
   short: 3.5, // seconds an arc stays dark where a strike has hit it
