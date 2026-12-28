@@ -79,14 +79,14 @@ export class LumenForge {
     const { sound, hud, view, world } = this, at = () => view.project(e.x, 1.4, e.z);
     switch (e.type) {
       case 'circuit': { const n = e.caught.length; if (n === 0) { sound.cue('close'); break; } sound.cue('capture', n); if (e.chain > 1) sound.cue('chain', e.chain); const mid = e.caught.reduce((m, c) => ({ x: m.x + c.x / n, z: m.z + c.z / n }), { x: 0, z: 0 }); hud.pop(`+${e.points.toLocaleString('en-US')}`, view.project(mid.x, 1.2, mid.z), e.chain >= 5 ? '#ffc65c' : '#8df1ff', 1 + Math.min(0.9, e.points / 5000)); if (n >= 4) this.slow = 0.055; break; }
-      case 'award': if (e.kind !== 'survive' && e.kind !== 'flawless') hud.pop(`+${e.points.toLocaleString('en-US')}`, view.project(e.x, 2.6, e.z), '#8dffc9', 1.35); break;
-      case 'relay': hud.banner('RELAY RESTORED', e.live === 3 ? 'All three wires are live. The star core is exposed' : 'Its wire is live. One integrity segment mended', '#8dffc9'); this.slow = 0.07; hud.say(`Relay restored. ${e.live} of 3.`); break;
+      case 'award': if (e.label === 'RELAY RESTORED') hud.pop(`+${e.points.toLocaleString('en-US')}`, view.project(e.x, 2.6, e.z), '#8dffc9', 1.35); break;
+      case 'relay': hud.banner('RELAY RESTORED', e.live === 3 ? '+3,000. All three wires are live, the star core is exposed' : 'Its wire is live. One integrity segment mended', '#8dffc9'); this.slow = 0.07; hud.say(`Relay restored. ${e.live} of 3.`); break;
       case 'charge_relay': sound.cue('feed', e.cells); break;
       case 'phase': sound.play(e.index); if (e.index < 4) hud.banner(e.name, ['', 'Stingers dash along the marked line', 'Severs cut your trail. Mines spoil a loop', 'Wisps can be caught while their shield is open'][e.index]); break;
       case 'guardian': sound.cue('guardian'); hud.banner('ECLIPSE', 'Dodge the strike, then circle its open core', '#ff8aa8'); hud.say('Eclipse, the corrupted guardian, has arrived.'); break;
-      case 'guardianHit': sound.cue('guardianHit'); hud.pop('HIT', at(), '#ff9db8', 1.3); this.slow = 0.07; break;
-      case 'guardianDown': sound.cue('guardianDown'); hud.banner('ECLIPSE BROKEN', world.relaysLive === 3 ? 'Circle the star to ignite it' : 'Restore the relays to open the star', '#ffc65c'); this.slow = 0.14; break;
-      case 'ignite': sound.cue('ignite'); hud.banner('STAR REIGNITED', 'Every capture now scores double', '#ffdf9a'); this.slow = 0.16; break;
+      case 'guardianHit': sound.cue('guardianHit'); if (world.guardian) hud.pop('HIT', at(), '#ff9db8', 1.3); this.slow = 0.07; break;
+      case 'guardianDown': sound.cue('guardianDown'); hud.banner('ECLIPSE BROKEN', world.relaysLive === 3 ? '+4,000. Circle the star to ignite it' : '+4,000. Restore the relays to open the star', '#ffc65c'); this.slow = 0.14; break;
+      case 'ignite': sound.cue('ignite'); hud.banner('STAR REIGNITED', '+5,000. Every capture now scores double', '#ffdf9a'); this.slow = 0.16; break;
       case 'hurt': sound.cue('hurt'); hud.hurt(); this.slow = 0.08; hud.say(`Hit. Integrity ${e.left}.`); break;
       case 'tick': sound.cue('tick', e.left); break;
       case 'spoiled': sound.cue('spoiled'); hud.pop('MINE', at(), '#ff7a62', 1.1); break;
@@ -119,7 +119,7 @@ export class LumenForge {
 
   loop() {
     let last = performance.now();
-    const tick = (now) => { const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; this.frame(dt); if (this.onFrame) this.onFrame(now); requestAnimationFrame(tick); };
+    const tick = (now) => { const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; this.stage.watch(dt); this.frame(dt); if (this.onFrame) this.onFrame(now); requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
   }
 }

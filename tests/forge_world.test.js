@@ -117,7 +117,9 @@ test('ignition needs three relays and a fallen guardian, happens once, and doubl
   const before = w.score; w.chain = 1; place(w, 'scarab', 0, 0); w.completeCircuit(box(3), { x: 0, z: 0 }, false); assert.equal(w.score - before, 200);
 });
 test('a full run lasts sixty seconds and pays the survival bonuses', () => {
-  const w = quietWorld(); hold(w, [[0, 0, RUN_SECONDS + 1]]);
+  const hiding = quietWorld(); hold(hiding, [[0, 0, RUN_SECONDS + 1]]);
+  assert.ok(hiding.survived); assert.equal(hiding.score, REWARD.survive, 'no flawless bonus for a run that restored nothing');
+  const w = quietWorld(); w.relays[0].live = true; hold(w, [[0, 0, RUN_SECONDS + 1]]);
   assert.ok(w.over && w.survived); assert.equal(w.time, RUN_SECONDS); assert.equal(w.score, REWARD.survive + REWARD.flawless);
   const { score } = w; w.step(STEP, 1, 0); assert.equal(w.score, score, 'nothing moves after the end');
 });

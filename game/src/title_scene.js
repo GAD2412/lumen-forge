@@ -101,7 +101,7 @@ export class TitleScene {
     hero.root.scale.setScalar((title ? 1.06 : 1.08) * narrow);
     hero.root.position.set(w * (title ? 0.285 : 0.27), bottom + h * (title ? 0.05 : this.mode === 'won' ? 0.1 : 0.17), z);
     hero.root.rotation.y = title ? -0.42 : -0.3;
-    star.root.position.set(w * (title ? 0.56 : 0.72), this.eyeY + (title ? 1.5 : 1.9), z - 9); star.root.scale.setScalar(title ? 1.12 : 1.2); this.warm.position.set(w * 0.5, this.eyeY + 1.5, z - 3);
+    star.root.position.set(w * (title ? 0.62 : 0.72), this.eyeY + (title ? 1.5 : 1.9), z - 9); star.root.scale.setScalar(title ? 1.12 : 1.2); this.warm.position.set(w * 0.5, this.eyeY + 1.5, z - 3);
     const size = (w * 0.49) / word.width; word.root.scale.setScalar(size); word.root.position.set(-w * 0.432, this.eyeY + h * 0.436 - size * 2.13, z); word.root.rotation.set(0.02, 0.06, 0);
     if (this.line) { this.root.remove(this.line.mesh); this.line.mesh.geometry.dispose(); this.line.mesh.material.dispose(); this.line = null; }
     if (title) {
@@ -110,7 +110,7 @@ export class TitleScene {
       const L = -w * 0.462, R = w * 0.105, top = this.eyeY + h * 0.466, low = word.root.position.y - h * 0.03;
       this.line = thread([[H.x, H.y + 0.03, H.z + 0.05], [w * 0.108, H.y + h * 0.13, z + 0.1], [w * 0.112, this.eyeY + h * 0.3, z - 0.1], [R - w * 0.05, top - h * 0.02, z - 0.15], [-w * 0.2, top + h * 0.004, z - 0.3], [L + w * 0.05, top - h * 0.01, z - 0.2], [L, top - h * 0.12, z + 0.1], [L + w * 0.004, low + h * 0.1, z + 0.35], [L + w * 0.06, low, z + 0.45], [-w * 0.15, low - h * 0.012, z + 0.45], [w * 0.02, low - h * 0.02, z + 0.4], [H.x - w * 0.035, H.y - h * 0.06, H.z + 0.15], [H.x, H.y - 0.02, H.z + 0.05]], 0.024);
       this.root.add(this.line.mesh);
-      const spots = [[0.13, 0.115, 0.7], [0.455, 0.09, -0.5], [0.44, 0.33, -2.2]];
+      const spots = [[0.118, 0.07, 0.8], [0.455, 0.09, -0.5], [0.44, 0.33, -2.2]];
       this.bugs.forEach(({ b, i }) => { b.root.position.set(w * spots[i][0], bottom + h * spots[i][1], z + spots[i][2]); });
     }
     showBeams(this.view, false); this.view.arena.position.set(0, title ? -0.75 : -0.6, 0);
@@ -123,7 +123,7 @@ export class TitleScene {
     if (title) { hero.poseHero(dt); this.line.uniforms.uTime.value = t; if (Math.random() < 0.5) view.sparks.burst(this.grip.x, this.grip.y, this.grip.z + 0.1, 1, 1.6, SPARK, { life: 0.6, size: 0.022 }); } else if (this.mode === 'won') hero.poseVictory(dt); else hero.poseDefeat(dt);
     if (this.mode === 'won') { hero.arms[1].hand.getWorldPosition(this.prize.root.position); this.prize.root.position.y += 0.4; this.prize.root.position.x -= 0.1; this.prize.root.position.z += 0.1; this.prize.update(t * 1.6, 1); }
     this.bugs.forEach(({ b, i }) => { if (title) b.place({ kind: 'scarab', x: b.root.position.x, z: b.root.position.z, y: 0, vx: 1, vz: 1, face: [0.5, -0.9, -0.7][i] + Math.sin(t + i) * 0.1, age: 9, stun: 0, seed: i / 3 }, t); });
-    if (title) { const { w, h, D } = this, bottom = this.eyeY - h / 2, spots = [[0.13, 0.115, 0.7], [0.455, 0.09, -0.5], [0.44, 0.33, -2.2]]; this.bugs.forEach(({ b, i }) => { b.root.position.set(w * spots[i][0], bottom + h * spots[i][1], 17 - D + spots[i][2]); }); }
+    if (title) { const { w, h, D } = this, bottom = this.eyeY - h / 2, spots = [[0.118, 0.07, 0.8], [0.455, 0.09, -0.5], [0.44, 0.33, -2.2]]; this.bugs.forEach(({ b, i }) => { b.root.position.set(w * spots[i][0], bottom + h * spots[i][1], 17 - D + spots[i][2]); }); }
     // Behind: the forge itself, alive on the title, dark after a loss.
     view.time += dt; const lit = this.mode === 'lost' ? view.shown : [0, 1, 2].map(() => ({ live: true, cells: 3 }));
     view.forge.update(dt, view.time, lit, this.mode !== 'lost'); view.reactor.update(dt, view.time, this.mode === 'lost' ? 0 : 3, this.mode !== 'lost'); view.space.update(dt, view.time); view.rings.update(dt); view.flash.update(dt); view.orbs.update(dt); view.sparks.update(view.time, this.stage.camera.aspect);

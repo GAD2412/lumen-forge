@@ -67,7 +67,7 @@ export class StarReactor {
       k.into(slide, { cast: false });
       return slide;
     });
-    this.light = new T.PointLight(0xffa040, 0, 11, 1.6); this.light.position.y = 1.4; this.root.add(this.light);
+    this.light = new T.PointLight(0xffa040, 0, 12, 1.5); this.light.position.y = 2.6; this.root.add(this.light);
     this.beamGlow = beamMaterial(1.2, 0.72, 0.28);
     this.beam = new T.Mesh(new T.CylinderGeometry(1.5, 0.95, 9, 40, 1, true), this.beamGlow); this.beam.position.y = 4.4; this.root.add(this.beam);
     this.open = 0.3; this.heat = 0.15;
@@ -81,8 +81,9 @@ export class StarReactor {
     this.blades.forEach((b) => { b.position.x = this.open; });
     this.star.update(time, this.heat);
     this.star.root.position.y = -0.75 + this.heat * 0.12;
-    this.light.intensity = 6 + this.heat * 26 + (ignited ? 22 : 0);
-    const beam = this.beamGlow.uniforms.uPower; beam.value += ((ignited ? 0.8 : live === 3 ? 0.3 : 0) - beam.value) * k;
+    this.star.root.scale.setScalar(1 + Math.max(0, this.heat - 1) * 1.6);
+    this.light.intensity = 5 + this.heat * 20;
+    const beam = this.beamGlow.uniforms.uPower; beam.value += ((ignited ? 1.5 : live === 3 ? 0.35 : 0) - beam.value) * k;
     this.beam.visible = beam.value > 0.01;
   }
 }
@@ -99,7 +100,7 @@ export class HeroStar {
   constructor(m, radius = 2.2) {
     this.root = new T.Group();
     this.star = new LivingStar(radius, { corona: 4.4, rays: 16, gain: 0.62, haze: 0.42 }); this.root.add(this.star.root);
-    this.rings = [[1.28, 0.024], [1.48, 0.028], [1.7, 0.034]].map(([k, r], n) => {
+    this.rings = [[1.2, 0.024], [1.35, 0.026], [1.52, 0.03]].map(([k, r], n) => {
       const g = joint(this.root), kit = new Kit(), R = radius * k;
       kit.add(m.brass, hoop(R, radius * r, 120, 12), { s: [1, 1, 1.7] });
       for (let i = 0; i < 12; i += 1) { const a = (i / 12) * TAU, p = [Math.cos(a) * R, Math.sin(a) * R, 0]; kit.add(i % 3 ? m.darkBrass : m.graphite, box(radius * 0.12, radius * 0.08, radius * 0.15, radius * 0.025), { p, r: [0, 0, a] }); if (i % 3 === 0) kit.add(m.cyanSoft, box(radius * 0.05, radius * 0.05, radius * 0.165, radius * 0.01), { p, r: [0, 0, a] }); }

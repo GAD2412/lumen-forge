@@ -30,12 +30,22 @@ const setState = (foe, state) => { foe.state = state; foe.clock = 0; };
 
 function scarabMind(world, foe, dt) {
   const swarm = foe.swarm;
-  const pace = 1.5 + 1.2 * (world.time / 60);
+  const pace = 1.4 + 1.1 * (world.time / 60);
   const a = foe.slot * TAU + world.time * 0.5;
   const tx = swarm.x + Math.cos(a) * swarm.spread, tz = swarm.z + Math.sin(a) * swarm.spread;
   const dx = tx - foe.x, dz = tz - foe.z, d = Math.hypot(dx, dz) || 1;
   const v = Math.min(pace * 1.35, d * 2.4);
-  steer(foe, (dx / d) * v, (dz / d) * v, 5, dt);
+  // Scarabs shy away from KILO, less and less as the run goes on: a careful pass herds them into the loop.
+  const kx = foe.x - world.kilo.x, kz = foe.z - world.kilo.z, near = Math.hypot(kx, kz) || 1;
+  const shy = near < 2 ? (2 - near) * (5 - 3.6 * (world.time / 60)) * Math.min(1, Math.hypot(world.kilo.vx, world.kilo.vz) / 5) : 0; // standing still scares nothing
+  // Bodies keep a shell's width apart, so a swarm reads as a count and not as a heap.
+  let px = 0, pz = 0;
+  for (const other of world.foes) {
+    if (other === foe || other.kind !== 'scarab') continue;
+    const ox = foe.x - other.x, oz = foe.z - other.z, gap = Math.hypot(ox, oz);
+    if (gap < 1.25 && gap > 0.001) { const push = ((1.25 - gap) * 5) / gap; px += ox * push; pz += oz * push; }
+  }
+  steer(foe, (dx / d) * v + (kx / near) * shy + px, (dz / d) * v + (kz / near) * shy + pz, 6, dt);
 }
 
 /** A swarm drifts between places worth fighting over: dormant relays, KILO, or a random spot. */
@@ -50,7 +60,7 @@ export function moveSwarms(world, dt) {
         const r = dormant[Math.floor(world.random() * dormant.length)];
         const a = world.random() * TAU;
         swarm.tx = r.x + Math.cos(a) * 1.9; swarm.tz = r.z + Math.sin(a) * 1.9;
-      } else if (roll < 0.42 + 0.2 + 0.12 * (world.time / 60)) {
+      } else if (roll < 0.42 + 0.14 + 0.14 * (world.time / 60)) {
         swarm.tx = world.kilo.x; swarm.tz = world.kilo.z;
       } else {
         const a = world.random() * TAU, d = Math.sqrt(world.random()) * 6.8;

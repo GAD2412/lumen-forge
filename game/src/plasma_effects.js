@@ -98,7 +98,7 @@ export class ShockRings {
   constructor(scene, n = 14) {
     const g = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
     this.pool = Array.from({ length: n }, () => {
-      const m = new T.Mesh(g, additive({ uniforms: { uT: { value: 1 }, uC: { value: new T.Color() }, uTeeth: { value: 0 } }, vertexShader: PLAIN, fragmentShader: 'uniform float uT; uniform vec3 uC; uniform float uTeeth; varying vec2 vUv; void main(){ vec2 p = vUv * 2.0 - 1.0; float r = length(p), a = atan(p.y, p.x), e = 1.0 - pow(max(0.0, 1.0 - uT), 3.0); float w = 0.17 * (1.0 - uT) + 0.015; r += uTeeth * 0.05 * abs(fract(a * 3.8197) - 0.5); float ring = smoothstep(w, 0.0, abs(r - e * 0.9)), fill = smoothstep(e * 0.9, 0.0, r) * 0.16; gl_FragColor = vec4(uC * (ring + fill) * (1.0 - uT) * 1.7, 1.0); }' }));
+      const m = new T.Mesh(g, additive({ uniforms: { uT: { value: 1 }, uC: { value: new T.Color() }, uTeeth: { value: 0 }, uSize: { value: 1 } }, vertexShader: PLAIN, fragmentShader: 'uniform float uT; uniform float uSize; uniform vec3 uC; uniform float uTeeth; varying vec2 vUv; void main(){ vec2 p = vUv * 2.0 - 1.0; float r = length(p), a = atan(p.y, p.x), e = 1.0 - pow(max(0.0, 1.0 - uT), 3.0); float w = (0.42 * (1.0 - uT) + 0.05) / uSize; r += uTeeth * 0.05 * abs(fract(a * 3.8197) - 0.5); float ring = smoothstep(w, 0.0, abs(r - e * 0.9)), fill = smoothstep(e * 0.9, 0.0, r) * 0.22 / uSize; gl_FragColor = vec4(uC * (ring + fill) * (1.0 - uT) * 1.7, 1.0); }' }));
       m.visible = false; m.renderOrder = 3; scene.add(m); return { m, t: 1, life: 1 };
     });
     this.next = 0;
@@ -106,7 +106,7 @@ export class ShockRings {
 
   fire(x, z, radius, hex, life = 0.6, teeth = 0) {
     const r = this.pool[this.next]; this.next = (this.next + 1) % this.pool.length;
-    r.t = 0; r.life = life; r.m.visible = true; r.m.position.set(x, 0.1, z); r.m.scale.setScalar(radius); r.m.material.uniforms.uC.value.set(hex); r.m.material.uniforms.uTeeth.value = teeth;
+    r.t = 0; r.life = life; r.m.visible = true; r.m.position.set(x, 0.1, z); r.m.scale.setScalar(radius); r.m.material.uniforms.uSize.value = Math.max(1, radius); r.m.material.uniforms.uC.value.set(hex); r.m.material.uniforms.uTeeth.value = teeth;
   }
 
   update(dt) { for (const r of this.pool) if (r.m.visible) { r.t += dt / r.life; r.m.material.uniforms.uT.value = Math.min(1, r.t); if (r.t >= 1) r.m.visible = false; } }
@@ -121,7 +121,7 @@ export class CircuitFlash {
       const fill = new T.Mesh(new T.BufferGeometry(), additive({ uniforms, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }', fragmentShader: `uniform float uT; uniform vec3 uC; uniform vec3 uMid; varying vec3 vP;
         float hex(vec2 p){ p.x *= 1.1547; p.y += mod(floor(p.x), 2.0) * 0.5; p = abs(fract(p) - 0.5); return abs(max(p.x * 1.5 + p.y, p.y * 2.0) - 1.0); }
         void main(){ float r = length(vP.xz - uMid.xy) / uMid.z, front = 1.0 - uT * 1.25; float lattice = smoothstep(0.12, 0.0, hex(vP.xz * 1.9)); float off = (r - front) * 7.0, edge = exp(-off * off); float flash = exp(-uT * 7.0);
-          gl_FragColor = vec4(uC * (flash * 0.85 + lattice * (0.55 * (1.0 - uT)) + edge * 0.85 * (1.0 - uT) + 0.13 * (1.0 - uT)) * (1.0 - smoothstep(0.75, 1.0, uT)), 1.0); }` }));
+          gl_FragColor = vec4(uC * (flash * 0.26 + lattice * (0.42 * (1.0 - uT)) + edge * 0.4 * (1.0 - uT) + 0.07 * (1.0 - uT)) * (1.0 - smoothstep(0.75, 1.0, uT)), 1.0); }` }));
       fill.renderOrder = 1; fill.frustumCulled = false; fill.visible = false; scene.add(fill);
       const holder = new T.Group(); scene.add(holder);
       const rope = new Strip(holder, 340, false, 'uniform float uT; uniform vec3 uC; varying vec3 vD; void main(){ float c = smoothstep(0.5, 0.0, abs(vD.x)); gl_FragColor = vec4((uC * (1.0 - abs(vD.x)) * 1.5 + vec3(2.0) * c) * (1.0 - uT * uT), 1.0); }', uniforms);

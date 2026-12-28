@@ -9,7 +9,7 @@ import { FoeCast } from './foe_models.js';
 import { EclipseModel } from './eclipse_guardian.js';
 import { CircuitFlash, LightOrbs, PlasmaTrail, ShockRings, SparkPool, StrikeMarks } from './plasma_effects.js';
 
-const KILO_SIZE = 1.1;
+const KILO_SIZE = 1.3;
 const CYAN = new T.Color(0.25, 1.3, 1.6), GOLD = new T.Color(1.7, 0.95, 0.3), MINT = new T.Color(0.45, 1.6, 1.0), PINK = new T.Color(1.7, 0.3, 0.75), RED = new T.Color(1.9, 0.35, 0.2);
 
 export class ForgeView {
@@ -48,9 +48,9 @@ export class ForgeView {
 
   /** The fixed three-quarter view of the whole forge. It leans a little toward KILO, and in when something big happens. */
   gameCamera(dt, kilo = { x: 0, z: 0 }) {
-    const aspect = this.stage.camera.aspect, fit = Math.max(1, 1.52 / aspect), k = 1 - Math.exp(-dt * 3), pitch = 0.8, dist = (33.8 - this.push * 2.2) * fit;
+    const aspect = this.stage.camera.aspect, fit = Math.max(1, 1.52 / aspect), k = 1 - Math.exp(-dt * 3), pitch = 0.8, dist = (32 - this.push * 2) * fit;
     this.push = Math.max(0, this.push - dt * 1.5);
-    this.look.x += (kilo.x * 0.045 - this.look.x) * k; this.look.z += (0.1 + kilo.z * 0.04 - this.look.z) * k; this.look.y = 0;
+    this.look.x += (kilo.x * 0.045 - this.look.x) * k; this.look.z += (-0.15 + kilo.z * 0.05 - this.look.z) * k; this.look.y = 0;
     this.eye.set(this.look.x, Math.sin(pitch) * dist, this.look.z + Math.cos(pitch) * dist);
     this.stage.frame(this.eye, this.look, dt);
   }
@@ -62,7 +62,7 @@ export class ForgeView {
       const mid = this.flash.fire(e.poly, hex, n > 0);
       if (n === 0) return;
       this.kilo.cheer(); this.push = Math.max(this.push, big ? 0.55 : 0.2); stage.shake = Math.max(stage.shake, 0.25 + n * 0.07);
-      rings.fire(mid.x, mid.z, mid.reach * 1.5 + 0.8, hex, 0.55);
+      rings.fire(mid.x, mid.z, mid.reach * 1.15 + 0.6, hex, 0.5);
       const relay = e.relay >= 0 ? world.relays[e.relay] : null, to = relay ? { x: relay.x, y: 0.9, z: relay.z } : { x: 0, y: -0.3, z: 0 };
       const target = relay ? { live: relay.live, cells: relay.cells } : null, index = e.relay;
       e.caught.forEach((c, i) => {
@@ -75,10 +75,10 @@ export class ForgeView {
       sparks.burst(mid.x, 0.4, mid.z, 26 + n * 8, 8.5, e.viaWire ? MINT : CYAN, { life: 0.8, size: 0.07 });
     } else if (e.type === 'guardian') { stage.shake = 1; }
     else if (e.type === 'guardianHit') { stage.shake = Math.max(stage.shake, 0.8); this.push = 0.7; rings.fire(e.x, e.z, 4.2, PALETTE.magenta, 0.6, 1); sparks.burst(e.x, 1.8, e.z, 70, 11, PINK, { size: 0.1, life: 0.9 }); this.kilo.cheer(); }
-    else if (e.type === 'guardianDown') { stage.shake = 1.2; this.push = 1; for (let i = 0; i < 3; i += 1) rings.fire(e.x, e.z, 5 + i * 4, [0xffffff, PALETTE.amber, PALETTE.magenta][i], 0.8 + i * 0.25); sparks.burst(e.x, 1.6, e.z, 220, 16, GOLD, { size: 0.12, life: 1.4 }); sparks.burst(e.x, 1.6, e.z, 120, 9, PINK, { size: 0.14, life: 1.2 }); }
+    else if (e.type === 'guardianDown') { stage.shake = 1.2; this.push = 1; for (let i = 0; i < 3; i += 1) rings.fire(e.x, e.z, 6 + i * 3, [PALETTE.ivory, PALETTE.amber, PALETTE.magenta][i], 0.7 + i * 0.25); sparks.burst(e.x, 1.6, e.z, 120, 17, GOLD, { size: 0.09, life: 1.3 }); sparks.burst(e.x, 1.6, e.z, 60, 11, PINK, { size: 0.1, life: 1.1 }); }
     else if (e.type === 'strike') { stage.shake = Math.max(stage.shake, 0.75); sparks.burst(e.x, 0.6, e.z, 50, 12, RED, { size: 0.08 }); }
     else if (e.type === 'exposed') rings.fire(e.x, e.z, 3, PALETTE.amber, 0.7);
-    else if (e.type === 'ignite') { stage.shake = 1.1; this.push = 1; this.forge.sweep(0, 0); for (let i = 0; i < 4; i += 1) rings.fire(0, 0, 4 + i * 4, [0xffffff, 0xffd27a, PALETTE.amber, PALETTE.mint][i], 0.7 + i * 0.28); sparks.burst(0, 0.5, 0, 420, 19, GOLD, { size: 0.12, life: 1.9, up: 1.3 }); this.kilo.cheer(); }
+    else if (e.type === 'ignite') { stage.shake = 1.1; this.push = 1; this.forge.sweep(0, 0); for (let i = 0; i < 4; i += 1) rings.fire(0, 0, 4 + i * 4, [0xffffff, 0xffd27a, PALETTE.amber, PALETTE.mint][i], 0.7 + i * 0.28); sparks.burst(0, 0.5, 0, 300, 19, GOLD, { size: 0.1, life: 1.7, up: 1.3 }); this.kilo.cheer(); }
     else if (e.type === 'hurt') { this.kilo.flinch(); stage.shake = 1; rings.fire(e.x, e.z, 3.4, PALETTE.red, 0.5, 1); sparks.burst(e.x, 1.2, e.z, 60, 9, RED, { size: 0.09, life: 0.8 }); sparks.burst(e.x, 1.2, e.z, 20, 5, CYAN, { life: 0.6 }); }
     else if (e.type === 'sever') { for (let i = 0; i < e.lost.length; i += 2) sparks.add(e.lost[i].x, 0.15, e.lost[i].z, (Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.7, 0.4, 1.7, 0.5 + Math.random() * 0.4, 0.07); rings.fire(e.x, e.z, 1.7, 0xa05bff, 0.4, 1); sparks.burst(e.x, 0.3, e.z, 26, 7, new T.Color(1.2, 0.6, 2), {}); }
     else if (e.type === 'spoiled') { this.flash.fire(e.poly, 0xff3a24, false); rings.fire(e.x, e.z, 3.2, PALETTE.red, 0.55, 1); sparks.burst(e.x, 0.6, e.z, 70, 9, RED, { size: 0.09 }); stage.shake = 0.7; }

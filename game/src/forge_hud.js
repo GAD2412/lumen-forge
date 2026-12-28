@@ -25,7 +25,7 @@ export class ForgeHud {
       </section>
       <section class="title" hidden>
         <p class="tagline">Draw the Circuit. Reignite the Star.</p>
-        <div class="actions"><button class="start" data-act="start">START</button><div class="keys" role="img" aria-label="Move with the arrow keys">${ARROW(0)}${ARROW(-90)}${ARROW(180)}${ARROW(90)}</div></div>
+        <div class="actions"><button class="start" data-act="start">START</button><div class="keys" role="img" aria-label="Move with the arrow keys">${ARROW(0)}${ARROW(-90)}${ARROW(180)}${ARROW(90)}</div><p class="rule"><b>60 seconds</b>Arrow keys only</p></div>
         <div class="steps"><span>${STEP_LOOP}Circle machines</span><span>${STEP_RELAY}Restore relays</span><span>${STEP_STAR}Reignite the star</span></div>
       </section>
       <section class="results" hidden></section>
@@ -91,7 +91,9 @@ export class ForgeHud {
   }
 
   banner(text, small, color) { this.el.banner.innerHTML = `${text}${small ? `<small>${small}</small>` : ''}`; this.el.banner.style.color = color ?? ''; this.motions.set(this.el.banner, { t: 0, life: 1.7, rise: false }); }
-  pop(text, at, color, size = 1) { const p = this.pops[this.nextPop]; this.nextPop = (this.nextPop + 1) % this.pops.length; p.textContent = text; p.style.color = color; p.style.fontSize = `${2.5 * size}em`; p.style.left = `${Math.max(90, Math.min(innerWidth - 90, at.x))}px`; p.style.top = `${Math.max(120, at.y)}px`; this.motions.set(p, { t: 0, life: 0.95, rise: true }); }
+  pop(text, at, color, size = 1) {
+    // While a banner is up its band is taken: anything that would land there appears just under it.
+    const busy = this.motions.has(this.el.banner), low = innerHeight * 0.4, y = busy && at.y < low ? low : Math.max(innerHeight * 0.19, at.y), p = this.pops[this.nextPop]; this.nextPop = (this.nextPop + 1) % this.pops.length; p.textContent = text; p.style.color = color; p.style.fontSize = `${2.5 * size}em`; p.style.left = `${Math.max(90, Math.min(innerWidth - 90, at.x))}px`; p.style.top = `${y}px`; this.motions.set(p, { t: 0, life: 0.95, rise: true }); }
 
   results(r, best, isRecord) {
     const won = r.survived, h1 = won ? (r.ignited ? 'STAR<br>REIGNITED' : 'FORGE<br>HELD') : 'GAME<br>OVER';

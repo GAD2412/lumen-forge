@@ -265,12 +265,17 @@ const MODELS = { scarab: ScarabModel, stinger: StingerModel, sever: SeverModel, 
 /** Keeps finished models for the next enemy of the same kind, so nothing is built during play. */
 export class FoeCast {
   constructor(scene, mats) {
-    this.scene = scene; this.mats = mats; this.marks = makeMarkers(); this.idle = {}; this.shown = new Map(); this.leaving = [];
-    const need = { scarab: 14, stinger: 3, sever: 2, wisp: 3, mine: 2 };
+    this.scene = scene; this.mats = mats; this.marks = makeMarkers(); this.idle = {}; this.shown = new Map(); this.leaving = []; this.shapes = {};
+    const need = { scarab: 21, stinger: 4, sever: 3, wisp: 4, mine: 3 }; // the most ever alive at once in 270 runs, plus those still being carried off
     for (const [kind, n] of Object.entries(need)) this.idle[kind] = Array.from({ length: n }, () => this.build(kind));
   }
 
-  build(kind) { const model = new MODELS[kind](this.mats, this.marks); model.root.visible = false; this.scene.add(model.root); return model; }
+  /** Machines of one kind share the geometry of the first one built; only their joints are their own. */
+  build(kind) {
+    const model = new MODELS[kind](this.mats, this.marks), shapes = (this.shapes[kind] ??= []); let n = 0;
+    model.root.traverse((o) => { if (o.geometry) { o.geometry = shapes[n] ??= o.geometry; n += 1; } });
+    model.root.visible = false; this.scene.add(model.root); return model;
+  }
 
   sync(foes, time) {
     const alive = new Set();

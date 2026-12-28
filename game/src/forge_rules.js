@@ -17,8 +17,8 @@ export const PLAYER = {
   speed: 7.4,
   response: 0.045, // time constant of velocity toward the held direction
   integrity: 3,
-  mercy: 1.2, // seconds of invulnerability after a hit
-  graze: 0.7, // share of the drawn bodies that has to overlap before it counts as a hit
+  mercy: 1.6, // seconds of invulnerability after a hit
+  graze: 0.58, // share of the drawn bodies that has to overlap before it counts as a hit
   start: { x: 0, z: 4.3 },
 };
 
@@ -62,7 +62,7 @@ export const FOES = {
 
 export const SPAWN = { warp: 0.75, clearance: 3.6 };
 
-export const STINGER = { stalk: 3.1, aim: 0.8, dash: 13, dashTime: 0.5, rest: 1.7, range: 6 };
+export const STINGER = { stalk: 3.1, aim: 0.9, dash: 12.5, dashTime: 0.48, rest: 1.9, range: 6 };
 export const SEVER = { walk: 2.9, windup: 0.6, reach: 1.15, rest: 1.8 };
 export const WISP = { open: 2.6, shut: 1.7, drift: 1.35 };
 export const MINE = { arm: 1.3, life: 15 };
@@ -73,8 +73,8 @@ export const ECLIPSE = {
   descend: 1.6,
   health: 6,
   radius: 1.5,
-  telegraph: 1.15,
-  strike: 0.45,
+  telegraph: 1.35,
+  strike: 0.4,
   open: 3.3,
   openPerRelay: 0.3,
   recoil: 0.7,

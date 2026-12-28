@@ -51,6 +51,8 @@ export class ForgeWorld {
 
   get relaysLive() { return this.relays.reduce((n, r) => n + (r.live ? 1 : 0), 0); }
   get ignitable() { return this.guardianDown && this.relaysLive === 3 && !this.ignited; }
+  /** Unhurt to the end, and not by hiding: at least one relay has to be back. */
+  get flawless() { return this.survived && this.stats.hits === 0 && this.relaysLive > 0; }
   get survived() { return this.over && this.kilo.integrity > 0; }
 
   /** Advance one fixed step with the held direction (ix, iz), each -1, 0 or 1. */
@@ -314,7 +316,7 @@ export class ForgeWorld {
     this.stats.hits += 1;
     if (source.kind === 'mine') source.gone = true;
     this.breakChain();
-    this.shove(k.x, k.z, 3.4, 7, 0.7);
+    this.shove(k.x, k.z, 3.8, 8, 1.3);
     this.emit('hurt', { x: k.x, z: k.z, left: k.integrity, by: source.kind ?? 'eclipse' });
     if (k.integrity <= 0) this.finish();
   }
@@ -325,7 +327,7 @@ export class ForgeWorld {
     if (survived) {
       this.time = RUN_SECONDS;
       this.award('survive', REWARD.survive, { x: this.kilo.x, z: this.kilo.z, label: 'SURVIVED' });
-      if (this.stats.hits === 0) this.award('flawless', REWARD.flawless, { x: this.kilo.x, z: this.kilo.z, label: 'NO HITS' });
+      if (this.flawless) this.award('flawless', REWARD.flawless, { x: this.kilo.x, z: this.kilo.z, label: 'NO HITS' });
     }
     this.emit('over', { survived, ignited: this.ignited });
   }
@@ -339,7 +341,7 @@ export class ForgeWorld {
     if (this.spawnClock > 0) return;
     const t = this.time;
     const threat = this.foes.reduce((n, f) => n + FOES[f.kind].threat, 0);
-    const wanted = this.ignited ? 14 : [5, 7, 9, 11, 7.5][this.phase];
+    const wanted = this.ignited ? 14 : [4.5, 6, 7.5, 9.5, 6.5][this.phase];
     this.spawnClock = this.ignited ? 0.45 : [1.5, 1.15, 0.95, 0.8, 1.0][this.phase];
     const count = (kind) => this.foes.reduce((n, f) => n + (f.kind === kind ? 1 : 0), 0);
     if (this.phase >= 2 && !this.ignited && count('mine') < (this.phase >= 3 ? 2 : 1) && this.random() < 0.3) this.spawnOne('mine');
@@ -409,7 +411,7 @@ export class ForgeWorld {
     return {
       score: this.score, time: this.time, survived: this.survived, ignited: this.ignited, guardianDown: this.guardianDown,
       captured: s.captured, largest: s.largest, bestChain: s.bestChain, relays: this.relaysLive, hits: s.hits, tally: { ...this.tally },
-      goals: { survive: this.survived, relays: this.relaysLive === 3, flawless: this.survived && s.hits === 0 },
+      goals: { survive: this.survived, relays: this.relaysLive === 3, flawless: this.flawless },
     };
   }
 }

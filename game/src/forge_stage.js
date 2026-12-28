@@ -15,7 +15,7 @@ export class ForgeStage {
     this.scene.environment = makeReflections(this.renderer);
     this.scene.environmentIntensity = 0.62;
     this.camera = new T.PerspectiveCamera(24, 1.6, 1, 220);
-    this.quality = quality;
+    this.quality = quality; this.sharpness = 1; this.slowFor = 0;
     this.shake = 0;
     this.addLights();
     this.composer = new T.EffectComposer(this.renderer, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: quality === 'high' ? 4 : 0 }));
@@ -44,8 +44,14 @@ export class ForgeStage {
     c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = 46; c.updateProjectionMatrix();
   }
 
+  /** On a computer that cannot keep up, trade sharpness for speed: a step down after 1.5 seconds of frames under 42 a second. */
+  watch(dt) {
+    this.slowFor = dt > 0.024 && dt < 0.1 ? this.slowFor + dt : Math.max(0, this.slowFor - dt * 2);
+    if (this.slowFor > 1.5 && this.sharpness > 0.45) { this.sharpness *= 0.8; this.slowFor = 0; this.resize(); }
+  }
+
   resize(width = window.innerWidth, height = window.innerHeight) {
-    const ratio = Math.min(window.devicePixelRatio || 1, this.quality === 'high' ? 2 : 1.25);
+    const ratio = Math.max(0.6, Math.min(window.devicePixelRatio || 1, this.quality === 'high' ? 2 : 1.25) * this.sharpness);
     this.width = width; this.height = height;
     this.renderer.setPixelRatio(ratio); this.renderer.setSize(width, height, false);
     this.composer.setPixelRatio(ratio); this.composer.setSize(width, height);

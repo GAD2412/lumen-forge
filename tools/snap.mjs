@@ -1,13 +1,11 @@
-// Takes pictures of pages in headless Chrome: node tools/snap.mjs <outdir> <name>=<path-and-query> ...
+// Takes pictures of pages in headless Chrome (needs playwright-core; PLAYWRIGHT_CORE may name where it is installed): node tools/snap.mjs <outdir> <name>=<path-and-query> ...
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { extname, join, resolve } from 'node:path';
-import { homedir } from 'node:os';
 
 const require = createRequire(import.meta.url);
-const bundled = join(homedir(), '.local/lib/node_modules/@playwright/mcp/node_modules/playwright-core');
-export const { chromium } = require(existsSync(bundled) ? bundled : 'playwright-core');
+export const { chromium } = require(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.png': 'image/png' };
 
 /** Serves a folder on a free local port. */
