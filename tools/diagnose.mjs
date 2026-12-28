@@ -1,6 +1,6 @@
 // Watches whole headless runs from outside the rules and reports what they felt like: failed loops and why, gaps with
 // nothing to do, what hurt KILO and whether it could be seen coming, how the live conduits and the guardian were used.
-// node tools/diagnose.mjs [runs] [path to another copy of the game, to compare the same seeds]
+// node tools/diagnose.mjs [runs] [path to another copy of the game, to compare the same seeds]; FROM=1001 starts at that seed
 // These are automated pilots, not people.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
@@ -20,7 +20,7 @@ async function watch({ root, skill, seeds, options }) {
   const { STEP, TRAIL, SPAWN } = rules, rows = [];
   for (const seed of seeds) {
     const w = new ForgeWorld(seed, options), pilot = skill === 'hub' ? orbit(3.6) : skill === 'rim' ? orbit(7.6) : skill === 'weave' ? orbit(5.5, 1.5) : new Autopilot(SKILL[skill], (seed - 1) * 97 + 11);
-    const r = { seed, gaps: [], fails: { small: 0, expired: 0, severed: 0, empty: 0, mine: 0, shield: 0, conduitExpired: 0 }, good: 0, wire: 0, wireCatch: 0, harm: [], relayAt: [], windows: 0, bossHits: 0, timeline: [], anchors: 0, sizes: [], wireStreak: 0, crossings: 0, answers: [] };
+    const r = { seed, gaps: [], fails: { small: 0, expired: 0, severed: 0, empty: 0, mine: 0, shield: 0, conduitExpired: 0 }, good: 0, wire: 0, wireCatch: 0, harm: [], relayAt: [], windows: 0, bossHits: 0, timeline: [], anchors: 0, sizes: [], wireStreak: 0, plain: 0, crossings: 0, answers: [] };
     if (skill === 'hub' || skill === 'weave') w.relays.forEach((relay) => { relay.live = true; }); // the whole network from the first second, or there is nothing to exploit
     let path = [], anchor = null, last = 0, streak = 0, cutS = -1, s = 0, mark = 10; const seenFor = new Map();
     while (!w.over) {
@@ -50,7 +50,7 @@ async function watch({ root, skill, seeds, options }) {
       for (const e of events) {
         if (e.type === 'circuit') {
           const worth = e.caught.length > 0 || events.some((o) => o.type === 'guardianHit' || o.type === 'ignite');
-          if (worth) { r.good += 1; r.gaps.push(w.time - last); last = w.time; r.sizes.push(e.caught.length); if (e.viaWire || e.via?.length) { r.wire += 1; r.wireCatch += e.caught.length; streak += 1; r.wireStreak = Math.max(r.wireStreak, streak); } else streak = 0; }
+          if (worth) { r.plain += e.points / (e.power ?? 1) / (w.ignited ? 2 : 1); r.good += 1; r.gaps.push(w.time - last); last = w.time; r.sizes.push(e.caught.length); if (e.viaWire || e.via?.length) { r.wire += 1; r.wireCatch += e.caught.length; streak += 1; r.wireStreak = Math.max(r.wireStreak, streak); } else streak = 0; }
           else if (events.some((o) => o.type === 'deflect')) r.fails.shield += 1; else r.fails.empty += 1;
           path = []; anchor = e.viaWire || e.via?.length ? { ...to, t: w.time, relay: anchor?.relay } : null; cutS = -1;
           for (const a of r.answers) if (w.time - a.t < 3.5) { a.caught += e.caught.length; a.best = Math.max(a.best, e.caught.length); }
@@ -70,7 +70,7 @@ async function watch({ root, skill, seeds, options }) {
       }
       if (w.over) r.gaps.push(w.time - last);
     }
-    rows.push({ ...r, score: w.score, time: w.time, survived: w.survived, first: w.stats.firstCapture, captured: w.stats.captured, chain: w.stats.bestChain, hits: w.stats.hits, ignited: w.ignited, live: w.relaysLive, seconds: w.time });
+    rows.push({ ...r, score: w.score, plain: Math.round(r.plain), time: w.time, survived: w.survived, first: w.stats.firstCapture, captured: w.stats.captured, chain: w.stats.bestChain, hits: w.stats.hits, ignited: w.ignited, live: w.relaysLive, seconds: w.time });
   }
   return rows;
 }
@@ -83,6 +83,7 @@ export function digest(rows) {
   return {
     survive: `${num((100 * rows.filter((r) => r.survived).length) / rows.length, 0)}%`, medianSeconds: num(pct(rows.map((r) => r.time), 0.5)),
     score: [0.1, 0.5, 0.9].map((p) => pct(rows.map((r) => r.score), p)).join(' / '), firstCapture: [0.5, 0.9].map((p) => num(pct(rows.map((r) => r.first ?? 60), p))).join(' / '),
+    'catch points, no bonus': [0.1, 0.5, 0.9].map((p) => pct(rows.map((r) => r.plain), p)).join(' / '),
     capturesPerMin: num(sum((r) => r.captured) / minutes), circuitsPerMin: num(good / minutes), 'gap p50/p90/worst': [0.5, 0.9, 1].map((p) => num(pct(all((r) => r.gaps), p))).join(' / '),
     failedShare: `${num((100 * bad) / (bad + good), 0)}%`, 'fails per min': Object.entries(fails).filter(([, v]) => v > 0).map(([k, v]) => `${k} ${v}`).join(', '),
     hitsPerRun: num(sum((r) => r.hits) / rows.length, 2), 'hits per run by': Object.entries(harm).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${num(v / rows.length, 2)}`).join(', '),
@@ -100,7 +101,7 @@ export async function survey(root, runs, skills = ['novice', 'regular', 'expert'
   const parts = Math.max(2, Math.floor((availableParallelism() - 1) / skills.length)), out = {};
   await Promise.all(skills.map(async (skill) => {
     const rows = await Promise.all(Array.from({ length: parts }, (_, part) => new Promise((done, fail) => {
-      const seeds = Array.from({ length: runs }, (_, i) => i + 1).filter((v) => v % parts === part);
+      const seeds = Array.from({ length: runs }, (_, i) => i + Number(process.env.FROM ?? 1)).filter((v) => v % parts === part);
       new Worker(new URL(import.meta.url), { workerData: { diagnose: true, root, skill, seeds, options } }).once('message', done).once('error', fail);
     })));
     out[skill] = rows.flat().sort((a, b) => a.seed - b.seed);

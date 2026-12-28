@@ -2,22 +2,30 @@
 
 [![make.fun · u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31](https://make.fun/badge/u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31.svg)](https://make.fun/bounty/u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31?utm_source=github&utm_medium=readme&utm_campaign=u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31)
 
-**Draw the Circuit. Reignite the Star.** A 60-second 3D arcade game for the arrow keys.
+**Loop the bugs. Light the relays. Wake the star.** A 60-second 3D arcade game for the arrow keys.
 
 ![The title screen of LUMEN FORGE](screenshots/1-title.jpg)
 
-KILO, a small star-forging robot, trails a thread of plasma. Close the thread into a loop and every machine inside is captured. Loop a dark relay together with machines and it comes back to life. Restore all three relays, break the armour of ECLIPSE, then circle the star to reignite it before the minute is up.
+KILO, a small star-forging robot, trails a line of plasma. Close the line into a loop and every machine inside is caught. Loop a dark relay together with machines and it comes back to life. Restore all three relays, tear the armour off ECLIPSE, then circle the star to reignite it before the minute is up.
 
-## The Living Circuit
+![A loop about to shut on ten scarabs, with two relays live and the third still under its armour](screenshots/2-play.jpg)
 
-A restored relay sends a golden conduit to the star, and the conduits become part of your line.
+## The network
 
-1. Cross a conduit. A white anchor ties your thread to it, and tied thread lasts longer than loose thread.
-2. Cross it again, or cross another live conduit. The gold between the two anchors closes the loop for you.
+The forge starts sealed. Each relay you restore folds the armour off its third of the floor, opens the wall behind it and raises golden conduits: one to the star, and one along the rim to every other live relay. The conduits become part of your line.
 
-Mint brackets show what would be caught if you closed now, and a dashed white ring shows where to cross. One conduit multiplies the catch by 1.5, two conduits joined through the star by 2, and every such catch also feeds the nearest dark relay. A crossing that catches nothing earns nothing.
+1. Cross a conduit. A white anchor ties your line to it, and tied line lasts longer than loose line.
+2. Cross gold again. The conduits between the two anchors close the loop for you.
 
-![A Living Circuit: two anchors, the gold conduits between them, and the machines it caught](screenshots/2-play.jpg)
+The floor inside turns green and the machines on it stare in alarm when crossing now would catch them, and a dashed white ring shows where to cross. One conduit multiplies the catch by 1.5, two by 2, and every such catch also feeds the nearest dark relay. A crossing that catches nothing earns nothing, and a stronger network draws more machines.
+
+Each relay answers a crossing of its own conduit once every six seconds. None of them catches anything. They set up the loop, and you still have to draw it.
+
+| Relay | Machine | Answer | On ECLIPSE |
+| --- | --- | --- | --- |
+| SOLAR | a mechanical sun | throws machines clear of KILO and leaves them dazed | burns off a layer |
+| GRAVITY | a crystal inside its orbits | opens a well ahead that draws machines in and circles them, harmless | drags its core open |
+| TEMPEST | an induction coil | slows everything in the storm | stalls its attack |
 
 ## Run it
 
@@ -40,7 +48,7 @@ Add `?quality=low` on a modest computer. The game also lowers its own resolution
 
 - A capture pays `sum of the machines × combo × group bonus × conduit bonus`. The combo climbs to ×8 while captures follow within about five seconds. Each extra machine in one loop adds 12%, up to 60%.
 - A relay pays 1,500 and mends one integrity segment. All three pay 3,000 more.
-- Breaking ECLIPSE pays 5,000, reigniting the star 10,000. After that every capture scores double. ECLIPSE lands on your network: each live relay strikes it once, and all three knock its core open. A Living Circuit hurts it twice as much as a plain loop.
+- Breaking ECLIPSE pays 5,000, reigniting the star 10,000. After that every capture scores double. ECLIPSE lands on your network: each live relay tears one of its seven layers off and knocks its core open. A plain loop round the open core takes two layers, a loop closed through the network three. Its strikes short out any rim conduit they hit for a few seconds.
 - Lasting the full minute pays 1,000, and 2,000 more without a single hit, provided a relay was restored.
 
 ## How it is built
@@ -52,7 +60,7 @@ npm install                 # only for the tools below, never for playing
 npm test                    # rules and geometry
 npm run balance             # autopilots of several skills play many runs and print a table
 node tools/diagnose.mjs     # where runs go wrong: gaps, failed loops, sources of damage, timing
-node tools/ablation.mjs     # the same runs with parts of the Living Circuit switched off
+node tools/ablation.mjs     # the same runs with parts of the network switched off
 node tools/flowtest.mjs     # every screen and key in a real Chrome
 node tools/playtest.mjs     # a full run with real key presses, with frame times
 npm run shots               # takes screenshots/ from the running game
