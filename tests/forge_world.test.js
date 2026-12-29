@@ -152,9 +152,9 @@ test('a dash bowls scarabs over; a star that burns cannot be lost', () => {
   w.ignited = true; place(w, 'mine', w.kilo.x, w.kilo.z, { age: 5, stun: 0 }); hold(w, [[0, 0, 0.1]]); assert.equal(w.kilo.integrity, PLAYER.integrity);
 });
 test('a conduit that has just lent a side is dark until it refills', () => {
-  const w = quietWorld(); w.relays[0].live = true; assert.ok(w.conduits.includes(0));
-  w.spent[0] = w.time + CONDUIT.refill; assert.ok(!w.conduits.includes(0));
-  hold(w, [[0, 0, CONDUIT.refill + 0.05]]); assert.ok(w.conduits.includes(0));
+  const w = quietWorld(); w.relays[0].live = true; assert.ok(w.conduits.some((c) => c.id === 0));
+  w.spent[0] = w.time + CONDUIT.refill; assert.ok(!w.conduits.some((c) => c.id === 0));
+  hold(w, [[0, 0, CONDUIT.refill + 0.05]]); assert.ok(w.conduits.some((c) => c.id === 0));
 });
 test('the guardian is only hurt while open, and harder by a Living Circuit', () => {
   const w = quietWorld(); w.summonGuardian(); const g = w.guardian, hit = (via) => { g.recoil = 0; w.completeCircuit(box(3, g.x, g.z), { x: 0, z: 0 }, via); };
