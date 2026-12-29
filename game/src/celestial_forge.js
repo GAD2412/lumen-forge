@@ -64,12 +64,19 @@ const FLOOR_LIGHT = `uniform sampler2D uMask; uniform float uTime; uniform vec3 
     c += vec3(1.5,0.95,0.4) * line * uGold * run;
     vec3 pools = vec3(length(vP - A * 5.5), length(vP - B * 5.5), length(vP - C * 5.5));
     vec3 pool = exp(-pools * pools * 0.22) * uLit; c += (uTintA * pool.x + uTintB * pool.y + uTintC * pool.z) * 0.2;
+    // Each third moves the way its relay acts: BLAST throws rays outward, PULL draws rings in, SLOW lets bolts creep across.
+    vec2 qa = vP - A * 5.5, qb = vP - B * 5.5; float rays = atan(qa.y, qa.x) * 3.8197;
+    float blast = smoothstep(0.32, 0.12, abs(fract(rays) - 0.5)) * smoothstep(0.55, 1.0, sin(pools.x * 1.7 - uTime * 3.4));
+    float pull = smoothstep(0.82, 1.0, sin(pools.y * 3.3 + uTime * 2.6 + atan(qb.y, qb.x)));
+    float bolt = smoothstep(0.1, 0.03, abs(fract(vP.x * 0.55 + abs(fract(vP.y * 0.8) - 0.5) * 0.7 - uTime * 0.09) - 0.5));
+    float fade = smoothstep(9.0, 7.6, r) * smoothstep(1.6, 2.6, r);
+    c += (uTintA * blast * on.x * 0.2 + uTintB * pull * on.y * 0.24 + uTintC * bolt * on.z * 0.2) * fade;
     float w = length(vP - uWave.xy) - uWave.z;
     c += (vec3(1.0,0.72,0.3) * (line * 1.4 + 0.14)) * exp(-w * w * 1.6) * uWave.w;
     gl_FragColor = vec4(c * smoothstep(9.3, 8.7, r), 1.0); }`;
 
 // A live conduit is a river of gold running from its relay to the star; `uSurge` is the flare when it closes a circuit.
-const WIRE_LIGHT = `uniform float uTime; uniform float uLit; uniform float uCells; uniform float uSurge; uniform vec3 uHead; uniform vec3 uTail; varying vec2 vUv;
+const WIRE_LIGHT = `uniform float uTime; uniform float uLit; uniform float uCells; uniform float uSurge; uniform float uFull; uniform vec3 uHead; uniform vec3 uTail; varying vec2 vUv;
   void main(){
     float across = abs(vUv.x - 0.5) * 2.0, along = vUv.y;
     float zig = 0.5 + 0.22 * sin(along * 46.0 - uTime * 21.0) * sin(along * 17.0 + uTime * 9.0);
@@ -80,12 +87,15 @@ const WIRE_LIGHT = `uniform float uTime; uniform float uLit; uniform float uCell
     vec3 live = vec3(0.95,0.42,0.03) * core * (0.85 + pulse * 0.35) + vec3(0.5,0.3,0.08) * arc + vec3(0.9,0.66,0.28) * bead;
     live = mix(live, uHead * (core * 0.6 + bead * 0.5 + arc * 0.3), smoothstep(0.3, 0.0, along) * 0.8); live = mix(live, uTail * (core * 0.6 + bead * 0.5 + arc * 0.3), smoothstep(0.7, 1.0, along) * 0.8);
     live *= 0.6 + uSurge * 0.95; // gold, but never brighter than KILO's own line
+    // Just used: it goes dark, and gold runs back in from both ends until it can lend a side again.
+    float back = smoothstep(0.0, 0.03, abs(along - 0.5) * 2.0 - (1.0 - uFull)), spark = smoothstep(0.05, 0.0, abs(abs(along - 0.5) * 2.0 - (1.0 - uFull))) * step(uFull, 0.995);
+    live = mix(live * max(back, smoothstep(0.45, 0.7, uSurge)), vec3(1.5,1.1,0.5) * core, spark);
     float fill = step(1.0 - along, uCells) * 0.8;
     vec3 dead = mix(vec3(0.3,0.42,0.7) * 0.12, vec3(1.0,0.55,0.12) * 0.55, fill) * core;
     gl_FragColor = vec4(mix(dead, live, uLit), 1.0); }`;
 
 const STAR_GOLD = new T.Color(1.5, 0.8, 0.25);
-const wireUniforms = (head, tail) => ({ uTime: { value: 0 }, uLit: { value: 0 }, uCells: { value: 0 }, uSurge: { value: 0 }, uHead: { value: head }, uTail: { value: tail } });
+const wireUniforms = (head, tail) => ({ uTime: { value: 0 }, uLit: { value: 0 }, uCells: { value: 0 }, uSurge: { value: 0 }, uFull: { value: 1 }, uHead: { value: head }, uTail: { value: tail } });
 const wireLight = (uniforms) => new T.ShaderMaterial({ uniforms, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }', fragmentShader: WIRE_LIGHT, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide });
 
 /** A flat piece of ring on the floor from angle `a` on, with uv running across (x) and along (y). */
@@ -230,8 +240,8 @@ export class CelestialForge {
   /** A ring of light that runs over the engraving from (x, z). */
   sweep(x, z) { this.floorLight.uWave.value.set(x, z, 0, 1); }
 
-  /** `shorted`: which arcs a strike has knocked out. */
-  update(dt, time, relays, ignited, shorted = []) {
+  /** `shorted`: which arcs a strike has knocked out. `full`: how far each conduit has refilled since it last lent a side. */
+  update(dt, time, relays, ignited, shorted = [], full = []) {
     const f = this.floorLight, k = 1 - Math.exp(-dt * 2), w = f.uWave.value, ease = (t) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); };
     f.uTime.value = time;
     f.uGold.value += ((ignited ? 0.75 : 0) - f.uGold.value) * k;
@@ -241,7 +251,7 @@ export class CelestialForge {
       const light = r.update(dt, time, relays[i]), { g, uniforms: u, haze } = this.wires[i], up = ease(r.lit * 1.6 - 0.2);
       f.uLit.value.setComponent(i, light);
       g.position.y = -0.13 + 0.13 * up + 0.12 * Math.sin(up * Math.PI);
-      u.uTime.value = time; u.uLit.value = light; u.uCells.value = relays[i].cells / RELAY.cells; u.uSurge.value = Math.max(0, u.uSurge.value - dt * 1.3); haze.material.opacity = light * (0.4 + 0.1 * Math.sin(time * 9 + i));
+      u.uTime.value = time; u.uLit.value = light; u.uFull.value = full[i] ?? 1; u.uCells.value = relays[i].cells / RELAY.cells; u.uSurge.value = Math.max(0, u.uSurge.value - dt * 1.3); haze.material.opacity = light * (full[i] ?? 1) * (0.4 + 0.1 * Math.sin(time * 9 + i));
       this.armour[i].forEach(({ hinge, wait, long }) => { const t = Math.max(0, Math.min(1, r.lit * 1.9 - wait * 0.7)), down = ease((t - 0.25) / 0.75); hinge.visible = t < 1; hinge.position.y = 0.09 * Math.sin(Math.min(1, t * 2.4) * Math.PI) - 0.22 * down; hinge.rotation.z = down * (0.7 / long); });
       return r.lit;
     });
@@ -250,7 +260,7 @@ export class CelestialForge {
       c.up = Math.max(0, Math.min(1, c.up + (live ? dt * 0.85 : -dt * 4)));
       c.parts.forEach(({ g, wait }) => { const t = Math.max(0, Math.min(1, c.up * 2 - wait)), e = ease(t); g.visible = t > 0; g.position.y = -0.34 + 0.34 * e + 0.16 * Math.sin(e * Math.PI); });
       const lit = live && c.up > 0.75 ? (dark ? (Math.sin(time * 47 + i) > 0.86 ? 0.5 : 0.04) : 1) : 0;
-      c.strip.visible = c.up > 0.7; u.uTime.value = time; u.uLit.value += (lit - u.uLit.value) * (1 - Math.exp(-dt * 12)); u.uSurge.value = Math.max(0, u.uSurge.value - dt * 1.3);
+      c.strip.visible = c.up > 0.7; u.uTime.value = time; u.uFull.value = full[i + 3] ?? 1; u.uLit.value += (lit - u.uLit.value) * (1 - Math.exp(-dt * 12)); u.uSurge.value = Math.max(0, u.uSurge.value - dt * 1.3);
     });
     this.gear.rotation.y = this.turned = (this.turned ?? 0) + dt * (ignited ? 0.5 : 0.09 * lights.reduce((a, b) => a + b, 0)); this.moveWall(lights, ignited);
   }

@@ -52,13 +52,13 @@ export function makeMaterials() {
     obsidian: withRim(physical({ color: 0x1b1430, roughness: 0.34, roughnessMap: castWear, metalness: 0.55, clearcoat: 0.8, clearcoatRoughness: 0.2, envMapIntensity: 1.4 }), 0xf13780, 0.85, 2.4),
     carapace: withRim(physical({ color: 0xe0308a, roughness: 0.36, roughnessMap: castWear, metalness: 0.25, clearcoat: 0.7, clearcoatRoughness: 0.2, envMapIntensity: 1.4 }), 0xff5fa6, 0.95, 2.1),
     gilt: withRim(physical({ color: 0xffb91f, roughness: 0.3, roughnessMap: castWear, metalness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.18, envMapIntensity: 1.4 }), 0xffe9a0, 1.1, 1.9), // what a caught machine turns to
-    crimson: withRim(physical({ color: 0xff5a14, roughness: 0.36, roughnessMap: castWear, metalness: 0.2, clearcoat: 0.8, clearcoatRoughness: 0.18, envMapIntensity: 1.2 }), 0xffb05c, 0.7, 2.4),
-    violetMetal: withRim(physical({ color: 0xc01a34, roughness: 0.36, roughnessMap: castWear, metalness: 0.6, clearcoat: 0.7, clearcoatRoughness: 0.2, envMapIntensity: 1.3 }), 0xff7ad8, 0.7, 2.4),
+    crimson: withRim(physical({ color: 0xe01410, roughness: 0.36, roughnessMap: castWear, metalness: 0.15, clearcoat: 0.8, clearcoatRoughness: 0.18, envMapIntensity: 1.1 }), 0xff6a3c, 0.8, 2.4),
+    violetMetal: withRim(physical({ color: 0x7a34e8, roughness: 0.34, roughnessMap: castWear, metalness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.2, envMapIntensity: 1.3 }), 0xd6a8ff, 0.9, 2.3),
     hazard: withRim(standard({ color: 0xffb02e, roughness: 0.5, metalness: 0.25 }), 0xffd58a, 0.25, 2.6),
     cyan: light(PALETTE.cyan, 1.7), cyanSoft: light(PALETTE.cyan, 1.05), white: light(0xeafcff, 2.2),
     amber: light(0xffa62e, 1.55), amberDim: light(0xa8641c, 0.7), amberSoft: light(PALETTE.amber, 1.05),
     mint: light(PALETTE.mint, 1.7), magenta: light(0xff2f86, 2.2), magentaSoft: light(PALETTE.magenta, 1.2),
-    red: light(0xff3524, 2.5), orange: light(0xff6a21, 2.5), purple: light(0xff3fb4, 2.4),
+    red: light(0xff3524, 2.5), orange: light(0xff5a1c, 2.7), purple: light(0xff3fb4, 2.4),
   };
 }
 

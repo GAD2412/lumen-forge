@@ -1,4 +1,5 @@
-// The corrupted machines: Scarab, Stinger, Sever, Wisp and the Void Mine, each with its own outline and its own tell.
+// The corrupted machines. One rule can be read off their outlines: what is round is prey, what has spikes hurts. The Scarab
+// and the Wisp are round, the Sever carries saws and cuts only the line, the Stinger and the Void Mine are all points.
 import * as T from '../vendor/three.min.js';
 import { Kit, Shell, ball, box, cone, hoop, hose, joint, pill, plate, turned } from './part_kit.js';
 import { glowColor } from './material_shop.js';
@@ -15,21 +16,24 @@ export function makeMarkers() {
     const t = new T.CanvasTexture(c); t.anisotropy = 4; return t;
   };
   const make = (map, hex, power) => new T.MeshBasicMaterial({ map, color: glowColor(hex, power), transparent: true, depthWrite: false, blending: T.AdditiveBlending });
-  const danger = draw((g) => { // a broken ring with teeth pointing out
-    g.globalAlpha = 0.3; g.beginPath(); g.arc(0, 0, 80, 0, TAU); g.fill(); g.globalAlpha = 1; // a red pool: do not touch
-    g.lineWidth = 13; for (let i = 0; i < 4; i += 1) { g.beginPath(); g.arc(0, 0, 84, (i / 4) * TAU + 0.16, ((i + 1) / 4) * TAU - 0.16); g.stroke(); }
-    for (let i = 0; i < 4; i += 1) { g.save(); g.rotate((i / 4) * TAU); g.beginPath(); g.moveTo(100, 0); g.lineTo(78, -13); g.lineTo(78, 13); g.fill(); g.restore(); }
+  const prey = draw((g) => { // two arrows chasing each other round it: go round this one
+    g.lineWidth = 11; for (let i = 0; i < 2; i += 1) { g.save(); g.rotate(i * Math.PI); g.beginPath(); g.arc(0, 0, 100, 0.3, 2.55); g.stroke(); g.rotate(2.55); g.beginPath(); g.moveTo(76, -4); g.lineTo(124, -4); g.lineTo(100, 32); g.closePath(); g.fill(); g.restore(); }
   });
-  const mine = draw((g) => { // hazard triangles
-    g.lineWidth = 5; g.setLineDash([18, 12]); g.beginPath(); g.arc(0, 0, 116, 0, TAU); g.stroke(); g.setLineDash([]);
-    for (let i = 0; i < 6; i += 1) { g.save(); g.rotate((i / 6) * TAU); g.lineWidth = 6; g.lineJoin = 'round'; g.beginPath(); g.moveTo(104, 0); g.lineTo(76, -17); g.lineTo(76, 17); g.closePath(); g.stroke(); g.restore(); }
+  const burst = (g, n, r0, r1) => { g.beginPath(); for (let i = 0; i < n * 2; i += 1) { const a = (i / (n * 2)) * TAU, r = i % 2 ? r0 : r1; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); };
+  const danger = draw((g) => { g.lineJoin = 'miter'; g.lineWidth = 9; burst(g, 9, 78, 120); g.stroke(); g.globalAlpha = 0.5; g.fill(); }); // a red star of points: do not touch
+  const mine = draw((g) => { // the same star, larger, inside a barred ring
+    g.lineWidth = 12; g.setLineDash([26, 17]); g.lineCap = 'butt'; g.beginPath(); g.arc(0, 0, 120, 0, TAU); g.stroke(); g.setLineDash([]); g.lineJoin = 'miter'; g.lineWidth = 6; burst(g, 12, 74, 106); g.stroke(); g.globalAlpha = 0.5; g.fill();
   });
-  const lane = draw((g) => { g.setTransform(1, 0, 0, 1, 0, 0); for (let i = 0; i < 3; i += 1) { g.globalAlpha = 1; g.lineWidth = 20; g.lineJoin = 'miter'; g.beginPath(); g.moveTo(40, 30 + i * 85); g.lineTo(128, 78 + i * 85); g.lineTo(216, 30 + i * 85); g.stroke(); } });
+  const saw = draw((g) => { // a saw blade: this one cuts
+    g.lineWidth = 9; g.lineJoin = 'miter'; g.beginPath(); for (let i = 0; i < 14; i += 1) { const a = (i / 14) * TAU, b = a + TAU / 14; g.lineTo(Math.cos(a) * 92, Math.sin(a) * 92); g.lineTo(Math.cos(b) * 120, Math.sin(b) * 120); } g.closePath(); g.stroke(); g.globalAlpha = 0.16; g.fill();
+  });
+  const shield = draw((g) => { g.lineWidth = 12; burst(g, 3, 112, 112); g.stroke(); });
+  const lane = draw((g) => { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.34; g.fillRect(24, 0, 208, 256); g.globalAlpha = 1; g.fillRect(12, 0, 16, 256); g.fillRect(228, 0, 16, 256); for (let i = 0; i < 3; i += 1) { g.lineWidth = 22; g.lineJoin = 'miter'; g.beginPath(); g.moveTo(52, 26 + i * 85); g.lineTo(128, 74 + i * 85); g.lineTo(204, 26 + i * 85); g.stroke(); } });
   lane.wrapT = T.RepeatWrapping;
   const locked = draw((g) => { // four brackets that close in: this one is inside
     g.lineWidth = 15; g.lineJoin = 'miter'; g.lineCap = 'butt'; for (let i = 0; i < 4; i += 1) { g.save(); g.rotate((i / 4) * TAU + TAU / 8); g.beginPath(); g.moveTo(70, -44); g.lineTo(114, 0); g.lineTo(70, 44); g.stroke(); g.restore(); }
   });
-  return { locked: make(locked, 0x62f5b1, 1.1), danger: make(danger, 0xff2438, 2), mine: make(mine, 0xff3524, 1.8), lane: make(lane, 0xff5a2a, 1.6), shield: make(danger, 0xb9c4e8, 0.9) };
+  return { locked: make(locked, 0x62f5b1, 1.1), prey: make(prey, 0x62f5b1, 0.62), danger: make(danger, 0xff1f1a, 2), mine: make(mine, 0xff1f1a, 2), saw: make(saw, 0xa86bff, 1.7), lane: make(lane, 0xff3a1c, 1.6), shield: make(shield, 0xc9d4f5, 1) };
 }
 
 const FLAT = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -39,7 +43,7 @@ class FoeModel {
     this.m = m;
     this.root = new T.Group();
     this.body = joint(this.root);
-    this.mark = marks.danger; this.ringSize = ringSize; this.ring = new T.Mesh(FLAT, marks.danger); this.ring.scale.setScalar(ringSize); this.ring.position.y = 0.03;
+    this.mark = marks.prey; this.size = 1; this.spread = 1; this.ringSize = ringSize; this.ring = new T.Mesh(FLAT, marks.prey); this.ring.scale.setScalar(ringSize); this.ring.position.y = 0.03;
     this.root.add(this.ring);
     this.marks = marks;
   }
@@ -50,13 +54,13 @@ class FoeModel {
     this.body.rotation.y = foe.face;
     const warp = foe.kind === 'mine' ? Math.min(1, foe.age / 0.4) : Math.min(1, foe.age / SPAWN.warp);
     const grow = warp >= 1 ? 1 : warp * warp * (3 - 2 * warp);
-    this.body.scale.setScalar(0.01 + 0.99 * grow);
+    this.body.scale.setScalar((0.01 + 0.99 * grow) * this.size);
     this.body.position.y = (1 - grow) * 2.2;
     this.ring.rotation.y = time * 0.9 + foe.seed * 6;
-    this.ring.visible = foe.stun <= 0; this.ring.material = this.mark;
+    this.ring.visible = warp >= 0.5;
     const dizzy = foe.stun > 0 ? 1 : 0;
     this.body.rotation.z = Math.sin(time * 26 + foe.seed * 20) * 0.13 * dizzy;
-    this.animate(foe, time, dizzy);
+    this.animate(foe, time, dizzy); this.ring.material = dizzy ? this.marks.prey : this.mark; // whatever is dazed is prey
   }
 }
 
@@ -109,54 +113,66 @@ export class ScarabModel extends FoeModel {
   }
 }
 
+/** A pair of furious white eyes under one black brow each, for the machines that hurt. */
+function glare(kit, m, x, y, z, r, tilt = 0.5) {
+  for (const s of [1, -1]) kit.add(m.white, ball(r, 18, 12), { p: [s * x, y, z], s: [1, 0.86, 0.6] }).add(m.rubber, ball(r * 0.42, 12, 8), { p: [s * (x - r * 0.25), y - r * 0.1, z + r * 0.5] }).add(m.rubber, box(r * 2.5, r * 0.95, r * 1.7, r * 0.2), { p: [s * x, y + r * 0.72, z + r * 0.12], r: [0.15, 0, s * tilt] });
+}
+
+/** A lance with wings. It rears back, dashes nose first, and sticks in the floor. */
 export class StingerModel extends FoeModel {
   constructor(m, marks) {
-    super(m, marks, 2.2);
-    const { body } = this, fly = joint(body, 0, 0.85, 0), kit = new Kit();
-    this.fly = fly;
-    kit.add(m.crimson, plate([[0, 0.72], [0.3, 0.1], [0.2, -0.28], [0, -0.18], [-0.2, -0.28], [-0.3, 0.1]], 0.3, 0.08), { r: [Math.PI / 2, 0, 0] }); // arrowhead thorax
-    kit.add(m.graphite, new Shell(0.2, 0.17, 0.3, 2.4).geometry(22, 14), { p: [0, 0.04, -0.12] });
-    kit.add(m.brass, plate([[0, 0.5], [0.08, 0.1], [0, -0.1], [-0.08, 0.1]], 0.05, 0.015), { p: [0, 0.18, 0.05], r: [Math.PI / 2, 0, 0] });
-    for (const s of [1, -1]) kit.add(m.orange, plate([[0, 0.17], [0.075, 0], [0.02, -0.12], [-0.03, 0]], 0.07, 0.014), { p: [s * 0.145, 0.13, 0.34], r: [Math.PI / 2, 0, -s * 0.5] }).add(m.graphite, hose([[s * 0.06, 0.1, 0.55], [s * 0.16, 0.24, 0.8], [s * 0.1, 0.3, 1.02]], 0.02, 10, 6));
+    super(m, marks, 2.9);
+    this.size = 1.22; this.mark = marks.danger;
+    const { body } = this, fly = joint(body, 0, 0.95, 0), kit = new Kit(), hull = new Shell(0.4, 0.36, 0.46, 2.3); this.fly = fly;
+    kit.add(m.crimson, hull.geometry(34, 22));
+    kit.add(m.rubber, hull.band([[0, 0.98], [Math.PI / 2, 1.0], [Math.PI, 1.0], [-Math.PI / 2, 1.0]], 0.13, 0.02, 40));
+    kit.add(m.rubber, cone(0.23, 0.3, 18), { p: [0, -0.03, 0.5], r: [Math.PI / 2, 0, 0] }).add(m.orange, cone(0.135, 1.05, 18), { p: [0, -0.03, 1.0], r: [Math.PI / 2, 0, 0] });
+    for (const z of [0.5, 0.68]) kit.add(m.steel, hoop(0.215 - (z - 0.5) * 0.45, 0.035, 26, 8), { p: [0, -0.03, z] });
+    glare(kit, m, 0.17, 0.2, 0.3, 0.145);
+    for (const [y, z, h, lean] of [[0.38, 0.08, 0.42, -0.5], [0.4, -0.18, 0.5, -0.75], [0.3, -0.4, 0.42, -1.05]]) kit.add(m.rubber, cone(0.09, h, 10), { p: [0, y, z], r: [lean, 0, 0] });
+    for (const s of [1, -1]) kit.add(m.crimson, cone(0.1, 0.5, 10), { p: [s * 0.46, 0, -0.1], r: [-0.7, 0, -s * 1.35] }).add(m.crimson, cone(0.085, 0.4, 10), { p: [s * 0.4, -0.1, 0.2], r: [-0.5, 0, -s * 1.7] });
     kit.into(fly);
     this.tail = [];
-    let parent = joint(fly, 0, 0.02, -0.3);
-    for (let i = 0; i < 4; i += 1) {
-      const r = 0.23 - i * 0.043, k = new Kit(), g = parent;
-      k.add(i % 2 ? m.brass : m.crimson, new Shell(r, r * 0.9, 0.17, 2.3).geometry(24, 14), { p: [0, 0, -0.1] });
-      if (i === 3) k.add(m.orange, cone(0.085, 0.52, 14), { p: [0, -0.02, -0.45], r: [-Math.PI / 2, 0, 0] }).add(m.graphite, hoop(0.09, 0.03, 18, 8), { p: [0, 0, -0.22] });
+    let parent = joint(fly, 0, 0.02, -0.42);
+    for (let i = 0; i < 3; i += 1) {
+      const r = 0.29 - i * 0.075, k = new Kit(), g = parent;
+      k.add(i % 2 ? m.crimson : m.rubber, new Shell(r, r * 0.92, 0.19, 2.3).geometry(24, 14), { p: [0, 0, -0.1] }).add(m.rubber, cone(0.06, 0.26, 8), { p: [0, r * 0.95, -0.12], r: [-0.9, 0, 0] });
+      if (i === 2) k.add(m.orange, cone(0.085, 0.4, 12), { p: [0, 0, -0.38], r: [-Math.PI / 2, 0, 0] });
       k.into(g); this.tail.push(g);
-      parent = joint(g, 0, 0, -0.2);
+      parent = joint(g, 0, 0, -0.23);
     }
-    const wing = new T.MeshBasicMaterial({ color: glowColor(0xff8a4a, 0.95), transparent: true, opacity: 0.42, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending });
-    this.wings = [[1, 0.1, 1], [-1, 0.1, 1], [1, -0.2, 0.72], [-1, -0.2, 0.72]].map(([s, z, k]) => {
-      const hinge = joint(fly, s * 0.14, 0.14, z), w = new Kit(), shape = new T.Shape();
-      shape.moveTo(0, 0); shape.bezierCurveTo(0.35 * k, 0.34 * k, 0.95 * k, 0.32 * k, 1.08 * k, 0.05); shape.bezierCurveTo(0.9 * k, -0.22 * k, 0.35 * k, -0.2 * k, 0, 0);
-      w.add(wing, new T.ShapeGeometry(shape, 12), { r: [-Math.PI / 2, 0, 0], s: [s, 1, 1] });
-      w.add(m.orange, hose([[0, 0, 0], [s * 0.45 * k, 0.0, -0.24 * k], [s * 1.02 * k, 0, -0.1 * k]], 0.016, 14, 5));
+    const wing = new T.MeshBasicMaterial({ color: glowColor(0xff5a3a, 1), transparent: true, opacity: 0.5, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending });
+    this.wings = [[1, 0.05, 1], [-1, 0.05, 1], [1, -0.25, 0.75], [-1, -0.25, 0.75]].map(([s, z, k]) => {
+      const hinge = joint(fly, s * 0.2, 0.26, z), w = new Kit(), shape = new T.Shape();
+      shape.moveTo(0, 0); shape.lineTo(0.5 * k, 0.3 * k); shape.lineTo(1.2 * k, 0.34 * k); shape.lineTo(0.92 * k, 0.02 * k); shape.lineTo(0.98 * k, -0.16 * k); shape.lineTo(0.45 * k, -0.18 * k); shape.closePath(); // cut like a blade, not like a petal
+      w.add(wing, new T.ShapeGeometry(shape, 4), { r: [-Math.PI / 2, 0, 0], s: [s, 1, 1] });
+      w.add(m.orange, hose([[0, 0, 0], [s * 0.5 * k, 0, -0.3 * k], [s * 1.2 * k, 0, -0.34 * k]], 0.02, 14, 5));
       w.into(hinge); hinge.userData = { s, k };
       return hinge;
     });
-    this.lane = new T.Mesh(new T.PlaneGeometry(0.85, 6.4).rotateX(-Math.PI / 2), marks.lane.clone());
-    this.lane.material.map = marks.lane.map.clone(); this.lane.material.map.repeat.set(1, 3.4);
-    this.lane.position.set(0, 0.04, 3.6); this.aim = joint(this.root); this.aim.add(this.lane);
+    const reach = STINGER.dash * STINGER.dashTime + 0.8;
+    this.lane = new T.Mesh(new T.PlaneGeometry(1.15, reach).rotateX(-Math.PI / 2), marks.lane.clone());
+    this.lane.material.map = marks.lane.map.clone(); this.lane.material.map.repeat.set(1, 2.6);
+    this.lane.position.set(0, 0.05, reach / 2 + 0.5); this.aim = joint(this.root); this.aim.add(this.lane);
   }
 
   animate(foe, time) {
-    const aiming = foe.state === 'aim' && foe.stun <= 0, charge = aiming ? foe.clock / STINGER.aim : 0;
-    const flap = foe.state === 'dash' ? 0.1 : foe.state === 'rest' ? 0.25 : 0.55;
-    this.wings.forEach((w) => { const { s } = w.userData; w.rotation.z = s * (0.25 + Math.sin(time * (foe.state === 'rest' ? 22 : 60) + foe.seed * 9) * flap); w.rotation.y = foe.state === 'dash' ? s * 0.8 : 0; });
-    this.fly.position.y = 0.85 + Math.sin(time * 4 + foe.seed * 9) * 0.08 - (foe.state === 'rest' ? 0.32 : 0);
-    this.fly.rotation.x = aiming ? -0.35 * charge : foe.state === 'dash' ? 0.25 : foe.state === 'rest' ? 0.3 : 0.05;
-    this.tail.forEach((t, i) => { t.rotation.x = aiming ? 0.3 + 0.12 * Math.sin(time * 40) * charge : 0.14 + Math.sin(time * 3 + i) * 0.06; });
+    const awake = foe.stun <= 0, aiming = foe.state === 'aim' && awake, dash = foe.state === 'dash' && awake, stuck = foe.state === 'rest' || !awake, charge = aiming ? foe.clock / STINGER.aim : 0, locked = charge > STINGER.lock;
+    const dig = stuck ? Math.min(1, foe.state === 'rest' && awake ? Math.min(foe.clock / 0.12, (STINGER.rest - foe.clock) / 0.2) : 0.6) : 0, tug = Math.sin(time * 31 + foe.seed * 9);
+    this.mark = stuck ? this.marks.prey : this.marks.danger;
+    this.wings.forEach((w) => { const { s } = w.userData; w.rotation.z = s * (0.3 + Math.sin(time * (stuck ? 34 : 60) + foe.seed * 9) * (dash ? 0.08 : stuck ? 0.6 : 0.5)); w.rotation.y = dash ? s * 0.8 : 0; });
+    this.fly.position.set(0, 0.95 + Math.sin(time * 4 + foe.seed * 9) * 0.08 * (1 - dig) + 0.12 * dig, aiming ? -0.55 * charge : 0);
+    this.fly.rotation.set((aiming ? -0.42 * charge : dash ? 0.12 : 0.05) + dig * 0.95, dig * 0.2 * tug + (locked ? 0.07 * tug : 0), dig * 0.16 * Math.sin(time * 23)); // nose down in the floor, tugging to get it out
+    this.fly.scale.set(dash ? 0.86 : 1, dash ? 0.86 : 1, dash ? 1.3 : 1 - 0.12 * charge);
+    this.tail.forEach((t, i) => { t.rotation.x = aiming ? 0.34 + 0.12 * Math.sin(time * 40) * charge : (stuck ? 0.3 : 0.16) + Math.sin(time * (stuck ? 19 : 3) + i) * (stuck ? 0.22 : 0.06); });
     this.lane.visible = aiming;
-    if (aiming) { this.aim.rotation.y = foe.aim; this.lane.material.map.offset.y = time * 2.4; this.lane.material.color.copy(glowColor(0xff5a2a, 0.5 + 1.8 * charge)); }
+    if (aiming) { this.aim.rotation.y = foe.aim; this.lane.material.map.offset.y = time * (locked ? 5 : 2.2); this.lane.material.color.copy(glowColor(0xff3a1c, locked ? 1.9 + 0.5 * tug : 0.35 + 0.9 * charge)); } // it brightens while it takes aim, and blazes once the line is locked
   }
 }
 
 export class SeverModel extends FoeModel {
   constructor(m, marks) {
-    super(m, marks, 2.7);
+    super(m, marks, 2.8); this.mark = marks.saw;
     const { body } = this, kit = new Kit(), shell = new Shell(0.74, 0.34, 0.5, 2.7, 2.5);
     this.hull = joint(body, 0, 0.55, 0);
     kit.add(m.violetMetal, shell.geometry(44, 26));
@@ -189,6 +205,7 @@ export class SeverModel extends FoeModel {
   animate(foe, time) {
     const cutting = foe.state === 'aim', k = cutting ? foe.clock / SEVER.windup : 0;
     const step = time * 9 + foe.seed * 7, pace = Math.min(1, Math.hypot(foe.vx, foe.vz) / 2);
+    this.spread = cutting ? (SEVER.reach * 2.5) / this.ringSize : 1; if (cutting) this.ring.rotation.y = -time * 9; // the blade on the floor shows how far it will reach
     this.legs.forEach((g, i) => { const a = step + i * Math.PI; g.position.y = Math.max(0, Math.sin(a)) * 0.13 * pace; g.rotation.y = Math.cos(a) * 0.14 * pace; });
     this.hull.position.y = 0.55 + Math.sin(step * 2) * 0.03 * pace + k * 0.16 - (foe.state === 'rest' ? 0.1 : 0);
     this.claws.forEach(({ arm, saw, s }) => { saw.rotation.y -= s * (cutting ? 0.75 : foe.state === 'rest' ? 0.03 : 0.22); arm.rotation.x = cutting ? -0.55 * Math.sin(k * Math.PI) : 0; arm.rotation.y = -s * (cutting ? 0.55 * k : 0.08 * Math.sin(time * 2)); });
@@ -237,36 +254,34 @@ export class WispModel extends FoeModel {
     this.panes.forEach((p) => { p.scale.setScalar(0.3 + 0.7 * near + closing * 0.2); p.position.z = 1.25 - 0.47 * near; });
     this.shieldGlow.opacity = 0.75 * show;
     this.heartGlow.color.copy(glowColor(shut ? 0x5a5f88 : 0xffb8e0, shut ? 0.8 : 2 + Math.sin(time * 9) * 0.4));
-    this.ring.material = shut ? this.marks.shield : this.marks.danger;
+    this.mark = shut ? this.marks.shield : this.marks.prey;
   }
 }
 
 export class MineModel extends FoeModel {
   constructor(m, marks) {
     super(m, marks, 3.2);
-    this.mark = marks.mine;
-    const { body } = this, core = joint(body, 0, 0.62, 0), kit = new Kit(), shell = new Shell(0.46, 0.46, 0.46, 2.15);
+    this.mark = marks.mine; this.size = 1.3;
+    const { body } = this, core = joint(body, 0, 0.62, 0), kit = new Kit(), shell = new Shell(0.44, 0.44, 0.44, 2.05);
     this.core = core;
-    this.fuse = new T.MeshBasicMaterial({ color: glowColor(0xff3524, 2) });
-    kit.add(m.graphite, shell.geometry(36, 26));
-    for (let i = 0; i < 4; i += 1) {
-      kit.add(m.carapace, shell.panel({ yaw: (i / 4) * TAU, pitch: 0.5, w: 0.52, h: 0.3, n: 4, lift: (t) => 0.05 * (1 - t ** 8), rings: 7, segs: 40 }));
-      kit.add(m.carapace, shell.panel({ yaw: (i / 4) * TAU + 0.78, pitch: -0.5, w: 0.52, h: 0.3, n: 4, lift: (t) => 0.05 * (1 - t ** 8), rings: 7, segs: 40 }));
-      kit.add(m.hazard, shell.panel({ yaw: (i / 4) * TAU, pitch: 0.5, w: 0.2, h: 0.18, n: 1.25, lift: () => 0.062, rings: 3, segs: 24 }));
+    this.fuse = new T.MeshBasicMaterial({ color: glowColor(0xff1f1a, 2) });
+    kit.add(m.rubber, shell.geometry(36, 26)).add(this.fuse, hoop(0.452, 0.03, 48, 8), { r: [Math.PI / 2 - 0.5, 0, 0], p: [0, -0.02, 0] });
+    for (let i = 0; i < 17; i += 1) { // points on every side but the face
+      const y = 1 - (i / 16) * 1.75, a = i * 2.39996, r = Math.sqrt(Math.max(0, 1 - y * y)), d = new T.Vector3(Math.cos(a) * r, y, Math.sin(a) * r); if (d.z > 0.62 && Math.abs(d.x) < 0.6) continue;
+      const at = new T.Matrix4().compose(d.clone().multiplyScalar(0.52), new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d), new T.Vector3(1, 1, 1));
+      kit.add(m.steel, cone(0.12, 0.34, 12), { m: at }).add(this.fuse, cone(0.05, 0.16, 10), { p: [0, 0.16, 0], m: at });
     }
-    kit.add(this.fuse, hoop(0.475, 0.035, 48, 8), { r: [Math.PI / 2, 0, 0] });
-    kit.add(this.fuse, ball(0.13, 16, 10), { p: [0, 0.46, 0] }).add(m.brass, turned([[0.12, 0.4], [0.2, 0.43], [0.19, 0.5], [0.12, 0.52]], 26));
-    for (let i = 0; i < 6; i += 1) { const a = (i / 6) * TAU; kit.add(m.brass, cone(0.085, 0.26, 10), { p: [Math.cos(a) * 0.58, 0, Math.sin(a) * 0.58], r: [0, -a, -Math.PI / 2] }); }
+    glare(kit, m, 0.18, 0.14, 0.34, 0.15, 0.55);
+    kit.add(this.fuse, plate([[-0.24, 0], [-0.16, 0.08], [-0.08, 0.01], [0, 0.08], [0.08, 0.01], [0.16, 0.08], [0.24, 0], [0.16, -0.07], [0.08, 0], [0, -0.07], [-0.08, 0], [-0.16, -0.07]], 0.04, 0.008), { p: [0, -0.15, 0.4], r: [0.3, 0, 0] }); // a zigzag grin
     kit.into(core);
   }
 
   animate(foe, time) {
     const armed = foe.age > MINE.arm, beat = armed ? 0.5 + 0.5 * Math.sin(time * 9) : Math.sin(foe.age * foe.age * 24) > 0 ? 1 : 0;
-    this.core.rotation.set(Math.sin(time * 1.4) * 0.12, time * 0.6, 0);
-    this.core.position.y = 0.66 + Math.sin(time * 2) * 0.05;
-    this.fuse.color.copy(glowColor(0xff3524, 0.6 + 1.9 * beat));
-    this.ring.visible = true;
-    this.ring.scale.setScalar(3.2 * (armed ? 1 : 0.5 + (0.5 * foe.age) / MINE.arm));
+    this.body.rotation.y = 0; this.core.rotation.set(-0.42 + Math.sin(time * 1.4) * 0.1, Math.sin(time * 0.9 + foe.seed * 6) * 0.35, Math.sin(time * 1.1) * 0.08); // it always scowls at the player
+    this.core.position.y = 0.66 + Math.sin(time * 2) * 0.05; this.core.scale.setScalar(1 + (armed ? 0.05 * beat : 0));
+    this.fuse.color.copy(glowColor(0xff1f1a, 0.8 + 1.9 * beat));
+    this.ring.scale.setScalar(3.2 * (armed ? 1 + 0.04 * beat : 0.5 + (0.5 * foe.age) / MINE.arm));
     const fading = foe.age > MINE.life - 1 ? MINE.life - foe.age : 1; this.body.scale.multiplyScalar(Math.max(0.05, fading));
   }
 }
@@ -297,7 +312,7 @@ export class FoeCast {
       let model = this.shown.get(foe.id);
       if (!model) { model = this.idle[foe.kind].pop() ?? this.build(foe.kind); model.kind = foe.kind; model.root.visible = true; this.shown.set(foe.id, model); }
       const inside = Boolean(held?.has(foe.id)); model.held = inside; model.place(foe, time);
-      const size = model.ringSize * (inside ? 1.2 + 0.08 * Math.sin(time * 12) : 1);
+      const size = model.ringSize * model.spread * (inside ? 1.2 + 0.08 * Math.sin(time * 12) : 1);
       if (foe.kind !== 'mine') model.ring.scale.setScalar(size);
       if (inside) { model.ring.material = this.marks.locked; model.ring.visible = true; model.ring.rotation.y = 0; }
     }
@@ -320,9 +335,9 @@ export class FoeCast {
   updateLeaving(dt) {
     this.leaving = this.leaving.filter((l) => {
       l.t += dt / 0.6; const t = Math.max(0, Math.min(1, (l.t - 0.42) / 0.58)), e = t * t, { root, body, ring } = l.model;
-      if (l.t < 0.42) { const up = l.t / 0.42; body.position.y = 0.55 * Math.sin(up * Math.PI * 0.5); body.rotation.z = 0.3 * Math.sin(up * 34) * (1 - up); body.scale.setScalar(1 + 0.28 * Math.sin(up * Math.PI)); return true; }
+      if (l.t < 0.42) { const up = l.t / 0.42; body.position.y = 0.55 * Math.sin(up * Math.PI * 0.5); body.rotation.z = 0.3 * Math.sin(up * 34) * (1 - up); body.scale.setScalar(l.model.size * (1 + 0.28 * Math.sin(up * Math.PI))); return true; }
       ring.visible = false;
-      root.position.set(l.fromX + (l.x - l.fromX) * e, 0, l.fromZ + (l.z - l.fromZ) * e); body.position.y = 0.55 + Math.sin(t * Math.PI * 0.6) * 0.6; body.rotation.y += dt * (8 + 26 * t); body.scale.setScalar(Math.max(0.01, (1 + 0.25 * Math.sin(t * Math.PI)) * (1 - e)));
+      root.position.set(l.fromX + (l.x - l.fromX) * e, 0, l.fromZ + (l.z - l.fromZ) * e); body.position.y = 0.55 + Math.sin(t * Math.PI * 0.6) * 0.6; body.rotation.y += dt * (8 + 26 * t); body.scale.setScalar(l.model.size * Math.max(0.01, (1 + 0.25 * Math.sin(t * Math.PI)) * (1 - e)));
       if (t < 1) return true;
       root.visible = false; this.gild(l.model, false); this.idle[l.model.kind].push(l.model); return false;
     });

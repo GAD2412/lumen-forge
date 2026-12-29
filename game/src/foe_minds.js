@@ -244,7 +244,7 @@ export const perchPoint = (i) => ({ x: Math.cos(ECLIPSE.perches[i]) * ECLIPSE.pe
 /** The guardian: telegraph, strike, then stand open long enough to be circled, then glide to its other perch. */
 export function moveGuardian(world, dt) {
   const g = world.guardian;
-  g.age += dt; g.recoil = Math.max(0, g.recoil - dt); g.stall = Math.max(0, g.stall - dt);
+  g.hot = world.time >= ECLIPSE.overheat; g.age += dt; g.recoil = Math.max(0, g.recoil - dt); g.stall = Math.max(0, g.stall - dt);
   g.clock += g.stall > 0 ? dt * POWER.tempest.slow : dt;
   if (g.slip > 0) { g.slip -= dt; if (g.slip <= 0 && g.state === 'open') { moveOn(g); return; } }
   if (g.state === 'arrive' && g.clock > ECLIPSE.descend) {

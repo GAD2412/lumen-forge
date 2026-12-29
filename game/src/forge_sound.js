@@ -97,6 +97,8 @@ export class ForgeSound {
       case 'warn': chime([76, 76], 0.1, { type: 'square', gain: 0.055, len: 0.07 }); break;
       case 'dash': this.noise(t, 0.3, { gain: 0.16, from: 900, to: 3800, q: 1.6 }); break;
       case 'shield': T3(1200, 0, { len: 0.18, to: 900, type: 'sine', gain: 0.07 }); break;
+      case 'bump': T3(210, 0, { len: 0.1, to: 120, type: 'sine', gain: 0.22 }); T3(620, 0.02, { len: 0.07, to: 760, type: 'triangle', gain: 0.06 }); break; // a hollow knock and a squeak
+      case 'bowled': chime([84, 79, 88], 0.035, { type: 'square', gain: 0.045, len: 0.07 }); T3(300, 0, { len: 0.12, to: 140, type: 'sine', gain: 0.2 }); break;
       case 'deflect': T3(1500, 0, { len: 0.3, to: 700, type: 'triangle', gain: 0.14, wet: true }); break;
       case 'spoiled': case 'strike': this.tone(t, 120, 0.5, { type: 'sine', gain: 0.6, to: 30 }); this.noise(t, 0.45, { gain: 0.35, from: 3600, to: 160, type: 'lowpass' }); break;
       case 'hurt': this.tone(t, 260, 0.4, { type: 'sawtooth', gain: 0.24, to: 55, cut: 1800 }); this.noise(t, 0.3, { gain: 0.32, from: 2600, to: 240, type: 'lowpass' }); break;

@@ -104,7 +104,7 @@ export class EclipseModel {
     mark.uOpen.value += ((g.state === 'open' ? 1 : 0) - mark.uOpen.value) * 0.2;
     const open = g.state === 'open', charge = g.state === 'charge' ? g.clock / ECLIPSE.telegraph : 0;
     const stalled = g.stall > 0, sag = open ? 0.45 + (1 - g.health / ECLIPSE.health) * 0.25 : 0;
-    this.body.position.y = 2.0 + Math.sin(time * 1.5) * 0.12 - sag + this.jolt * 0.35; this.body.position.x = stalled ? Math.sin(time * 70) * 0.05 : 0;
+    this.body.position.y = 2.0 + Math.sin(time * 1.5) * 0.12 - sag + this.jolt * 0.35; this.body.position.x = stalled || (open && g.hot) ? Math.sin(time * 70) * 0.05 : 0; // stalled, or shaking itself apart with a core that cannot close
     this.tilt.rotation.set((open ? 0.34 : -0.08) + Math.sin(time * 1.1) * 0.05 - this.jolt * 0.5, Math.sin(time * 0.7) * 0.22, Math.sin(time * 0.9) * 0.05 + (g.recoil > 0 ? Math.sin(time * 60) * 0.09 : 0));
     this.orbits.forEach((o) => {
       o.spin.rotation.y += dt * o.rate * (open ? 0.5 : stalled ? 0.2 : 1 + charge * 5);
@@ -119,7 +119,7 @@ export class EclipseModel {
     this.arms.forEach(({ shoulder, elbow, s }) => { shoulder.rotation.set(-charge * 0.9, 0, s * (0.1 + 0.08 * Math.sin(time * 1.6 + s) + (g.state === 'strike' ? 0.7 : charge * 0.45) - (open ? 0.2 : 0))); elbow.rotation.set(-0.2 - charge * 0.7, 0, s * charge * 0.4); });
     this.shield.visible = !open; this.shield.rotation.y = time * 0.4; this.shieldGlow.opacity = 0.1 + 0.14 * charge; this.shieldGlow.color.copy(glowColor(stalled ? 0x4fe6f2 : 0xff5a9c, stalled ? 1.6 : 0.9));
     this.flash = Math.max(0, g.recoil);
-    const beat = open ? 1.7 + 0.6 * Math.sin(time * 11) : 0.75 + charge * 1.6;
+    const beat = open ? (g.hot ? 2.6 + 0.9 * Math.sin(time * 24) : 1.7 + 0.6 * Math.sin(time * 11)) : 0.75 + charge * 1.6;
     const bare = 1 - g.health / ECLIPSE.health; this.eye.color.copy(glowColor(open ? 0xffa24b : 0xd01e62, beat + bare * 0.5 + this.flash * 3)); this.iris.color.copy(glowColor(0xffffff, open ? 2.6 : 0.9 + charge)); this.veins.color.copy(glowColor(stalled ? 0x4fe6f2 : 0xff2f6a, 0.8 + bare * 1.3 + charge * 1.4 + this.flash * 2));
   }
 }

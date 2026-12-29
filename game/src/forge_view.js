@@ -1,7 +1,7 @@
 // Turns the rules into a picture: follows the world each frame and answers every event with light, motion and camera.
 import * as T from '../vendor/three.min.js';
 import { PALETTE, makeMaterials } from './material_shop.js';
-import { POWER, RELAY } from './forge_rules.js';
+import { CONDUIT, POWER, RELAY } from './forge_rules.js';
 import { CONDUITS } from './circuit_network.js';
 import { CelestialForge } from './celestial_forge.js';
 import { StarReactor } from './star_reactor.js';
@@ -10,9 +10,9 @@ import { KiloRobot } from './kilo_robot.js';
 import { FoeCast } from './foe_models.js';
 import { EclipseModel } from './eclipse_guardian.js';
 import { RELAY_INK, RELAY_TINT } from './relay_machines.js';
-import { AnchorMarks, CircuitFlash, FieldMarks, LightOrbs, PlasmaTrail, ShockRings, SparkPool, StrikeMarks } from './plasma_effects.js';
+import { AnchorMarks, CircuitFlash, FieldMarks, GoldEdge, LightOrbs, PlasmaTrail, ShockRings, SparkPool, StrikeMarks } from './plasma_effects.js';
 
-const KILO_SIZE = 1.28;
+const KILO_SIZE = 1.36;
 const PREVIEW_EVERY = 1 / 20; // seconds between looks at what closing now would catch
 const CYAN = new T.Color(0.25, 1.3, 1.6), GOLD = new T.Color(1.7, 0.95, 0.3), MINT = new T.Color(0.45, 1.6, 1.0), PINK = new T.Color(1.7, 0.3, 0.75), RED = new T.Color(1.9, 0.35, 0.2), WHITE = new T.Color(1.5, 1.6, 1.7);
 
@@ -31,7 +31,7 @@ export class ForgeView {
     this.cast = new FoeCast(this.arena, this.mats);
     this.eclipse = new EclipseModel(this.mats); this.eclipse.root.visible = false; this.arena.add(this.eclipse.root);
     this.trail = new PlasmaTrail(this.arena); this.sparks = new SparkPool(this.arena); this.rings = new ShockRings(this.arena); this.flash = new CircuitFlash(this.arena);
-    this.orbs = new LightOrbs(this.arena, this.sparks); this.marks = new StrikeMarks(this.arena); this.ties = new AnchorMarks(this.arena); this.fields = new FieldMarks(this.arena);
+    this.orbs = new LightOrbs(this.arena, this.sparks); this.marks = new StrikeMarks(this.arena); this.edge = new GoldEdge(this.arena); this.ties = new AnchorMarks(this.arena); this.fields = new FieldMarks(this.arena);
     this.time = 0; this.turn = 0; this.spool = new T.Vector3(); this.point = new T.Vector3();
     this.eye = new T.Vector3(); this.look = new T.Vector3(); this.push = 0; this.lens = { pitch: 0.8, distance: 32, z: 0.35 };
     this.preview = null; this.previewIn = 0; this.ends = []; this.endsLeft = 0; // the anchors of the circuit that has just closed
@@ -53,7 +53,7 @@ export class ForgeView {
 
   reset() {
     this.cast.clear(); this.orbs.clear(); this.eclipse.root.visible = false; this.marks.show(null, 0); this.kilo.resetPose(); this.stage.shake = 0; this.push = 0;
-    this.eclipse.mend(); this.shown.forEach((r) => { r.live = false; r.cells = 0; r.charge = 1; }); this.forge.snap(this.shown); this.reactor.snap(); this.ties.show(null, null, 0); this.preview = null; this.ends = [];
+    this.eclipse.mend(); this.shown.forEach((r) => { r.live = false; r.cells = 0; r.charge = 1; }); this.forge.snap(this.shown); this.reactor.snap(); this.ties.show(null, null, 0); this.edge.show(null, 0); this.preview = null; this.ends = []; this.endsLeft = 0;
   }
 
   /** The fixed three-quarter view of the whole forge. It leans a little toward KILO, and in when something big happens. */
@@ -71,7 +71,7 @@ export class ForgeView {
       const n = e.caught.length, big = n >= 4, living = e.via.length > 0;
       const mid = this.flash.fire(e.poly, PALETTE.mint, e.lent);
       for (const i of e.via) this.forge.surge(i);
-      if (living) { this.ends = [e.poly[0], { x: e.x, z: e.z }].map(({ x, z }) => ({ x, z, born: Infinity })); this.endsLeft = 0.8; }
+      if (living) { this.ends = [e.poly[0], { x: e.x, z: e.z }].map(({ x, z }) => ({ x, z, born: Infinity })); this.endsLeft = 0.8; this.closed = e; }
       if (living) sparks.burst(e.x, 0.3, e.z, 10, 7, GOLD, { life: 0.7, size: 0.06 });
       this.kilo.cheer(); this.push = Math.max(this.push, big ? 0.55 : living ? 0.4 : 0.2); stage.shake = Math.max(stage.shake, 0.2 + n * 0.06 + e.chain * 0.03);
       if (n === 0) return;
@@ -103,6 +103,8 @@ export class ForgeView {
     else if (e.type === 'anchor') { if (this.endsLeft > 0.7) return; /* the capture is already lighting this spot */ rings.fire(e.x, e.z, 1.2, 0xffffff, 0.4); sparks.burst(e.x, 0.2, e.z, 16, 4.5, WHITE, { life: 0.45 }); }
     else if (e.type === 'late' || e.type === 'anchorLost') { rings.fire(e.x, e.z, 0.9, 0x8fa4d0, 0.45); }
     else if (e.type === 'spawn') rings.fire(e.x, e.z, e.kind === 'scarab' ? 2 : 1.6, e.kind === 'mine' ? PALETTE.red : PALETTE.magenta, 0.75);
+    else if (e.type === 'bump') sparks.burst(e.x, 0.5, e.z, 8, 4, WHITE, { life: 0.3 });
+    else if (e.type === 'bowled') { rings.fire(e.x, e.z, 1.5, PALETTE.amber, 0.4); sparks.burst(e.x, 0.6, e.z, 14, 6, GOLD, { life: 0.5 }); }
     else if (e.type === 'dash') sparks.burst(e.x, 0.7, e.z, 14, 5, new T.Color(1.8, 0.7, 0.2), { life: 0.4 });
   }
 
@@ -142,12 +144,12 @@ export class ForgeView {
     this.trail.update(t, world, Math.hypot(kilo.vx, kilo.vz) > 0.4 ? this.spool : kilo);
     if (Math.hypot(kilo.vx, kilo.vz) > 3 && Math.random() < 0.6) this.sparks.add(this.spool.x, 0.3, this.spool.z, (Math.random() - 0.5) * 2 - kilo.vx * 0.15, 1.2 * Math.random(), (Math.random() - 0.5) * 2 - kilo.vz * 0.15, 0.25, 1.1, 1.5, 0.35, 0.045);
     if ((this.previewIn -= dt) <= 0) { this.previewIn = PREVIEW_EVERY; this.preview = world.over ? null : world.preview(); this.held = new Set(this.preview?.held); }
-    this.flash.promise(this.preview?.poly, t);
+    this.flash.promise(this.preview?.poly, t); this.edge.show(this.endsLeft > 0.1 ? this.closed : this.preview, t); // the gold side stays for a moment after the loop has shut
     if ((this.endsLeft -= dt) <= 0) this.ends = []; this.ties.show(world, this.preview, t, this.ends); this.cast.sync(world.foes, t, this.held); this.cast.updateLeaving(dt);
     const g = world.guardian; this.eclipse.root.visible = Boolean(g); if (g) this.eclipse.place(g, t); this.marks.show(g, t); this.fields.show(world.fields, world.time, t);
     world.relays.forEach((r, i) => { this.shown[i].charge = Math.max(0, Math.min(1, 1 - (r.readyAt - world.time) / RELAY.recharge)); });
     // Relays normally light when the freed light lands; if a relay changed any other way, catch up.
-    this.forge.update(dt, t, this.shown, world.ignited, world.shorted.map((s) => world.time < s)); this.reactor.update(dt, t, this.shown.filter((r) => r.live).length, world.ignited); this.space.update(dt, t);
+    this.forge.update(dt, t, this.shown, world.ignited, world.shorted.map((s) => world.time < s), world.spent.map((s) => Math.max(0, Math.min(1, 1 - (s - world.time) / CONDUIT.refill)))); this.reactor.update(dt, t, this.shown.filter((r) => r.live).length, world.ignited, world.ignitable); this.space.update(dt, t);
     this.rings.update(dt); this.flash.update(dt); this.orbs.update(dt); this.sparks.update(t, this.stage.camera.aspect);
     if (camera) this.gameCamera(dt, kilo);
   }

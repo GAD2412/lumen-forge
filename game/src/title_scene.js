@@ -84,6 +84,8 @@ const STAGES = {
   },
 };
 
+STAGES.held = { ...STAGES.won, live: [] }; // the minute is up and the star is still dark: KILO stands there without it
+
 export class TitleScene {
   constructor(view) {
     this.view = view; this.stage = view.stage; const m = view.mats;
@@ -98,12 +100,12 @@ export class TitleScene {
     this.time = 0; this.mode = null; this.heat = 1; this.dust = 0; this.next = 0;
   }
 
-  /** Enter 'title', 'won' or 'lost', or nothing for play. */
+  /** Enter 'title', 'won', 'held' or 'lost', or nothing for play. */
   show(mode) {
     const { view } = this; this.mode = mode; this.root.visible = Boolean(mode); view.space.place(mode ? 'title' : 'play');
     if (!mode) { this.stage.camera.fov = 24; this.stage.camera.updateProjectionMatrix(); view.kilo.root.visible = view.halo.visible = view.shadow.visible = true; this.stage.bloom.strength = 0.24; view.forge.relays.forEach((r) => { r.badge.visible = true; }); return; }
     this.stage.bloom.strength = mode === 'title' ? 0.24 : 0.16; view.forge.relays.forEach((r) => { r.badge.visible = false; });
-    view.kilo.root.visible = view.halo.visible = view.shadow.visible = false; view.trail.floor.mesh.visible = view.trail.curtain.mesh.visible = false; view.eclipse.root.visible = false; view.marks.show(null, 0); view.fields.show([], 0, 0); view.ties.show(null, null, 0); view.flash.promise(null); view.orbs.clear(); view.cast.clear();
+    view.kilo.root.visible = view.halo.visible = view.shadow.visible = false; view.trail.floor.mesh.visible = view.trail.curtain.mesh.visible = false; view.eclipse.root.visible = false; view.marks.show(null, 0); view.fields.show([], 0, 0); view.ties.show(null, null, 0); view.edge.show(null, 0); view.flash.promise(null); view.orbs.clear(); view.cast.clear();
     this.hero.resetPose(); this.word.root.visible = mode === 'title'; this.prize.root.visible = mode === 'won';
     if (mode === 'title') view.forge.snap([0, 1, 2].map((i) => this.lit(i)));
     this.layout();
@@ -142,20 +144,20 @@ export class TitleScene {
 
   update(dt) {
     this.time += dt; const t = this.time, { hero, view, mode } = this, c = STAGES[mode];
-    this.heat += ((mode === 'lost' ? 0.12 : 1) - this.heat) * (1 - Math.exp(-dt * 3)); this.star.update(t, this.heat); this.warm.intensity = 16 * this.heat;
+    this.heat += ((mode === 'lost' || mode === 'held' ? 0.12 : 1) - this.heat) * (1 - Math.exp(-dt * 3)); this.star.update(t, this.heat); this.warm.intensity = 16 * this.heat;
     if (this.line) this.line.uniforms.uTime.value = t;
     if (mode === 'title') {
       this.word.update(t); hero.poseHaul(dt); this.floor.opacity = 0.7 + 0.12 * Math.sin(t * 5);
       if ((this.next -= dt) < 0) { this.next = 0.16; const a = Math.random() * 6; view.orbs.send({ x: c.loop[0] * 0.4 + Math.cos(a) * 0.7, z: c.loop[1] - 3.4 }, { x: 0, y: 1.3, z: -RELAY.orbit }, 0, RELAY_INK[0]); } // their light wakes the first relay
       if (Math.random() < 0.6) view.sparks.burst(this.grip.x, this.grip.y, this.grip.z + 0.1, 1, 1.6, SPARK, { life: 0.6, size: 0.022 });
-    } else if (mode === 'won') { hero.poseVictory(dt); hero.arms[1].hand.getWorldPosition(this.prize.root.position); this.prize.root.position.y += 0.5; this.prize.root.position.z += 0.1; this.prize.update(t * 1.6, 1); } else hero.poseTied(dt);
+    } else if (mode === 'won') { hero.poseVictory(dt); hero.arms[1].hand.getWorldPosition(this.prize.root.position); this.prize.root.position.y += 0.5; this.prize.root.position.z += 0.1; this.prize.update(t * 1.6, 1); } else if (mode === 'held') { hero.run(dt, { vx: 0, vz: 0 }); hero.root.rotation.y = c.kilo[3]; } else hero.poseTied(dt);
     this.bugs.forEach((b, i) => {
       const [x, z, face] = c.bugs[i]; b.held = mode === 'title'; b.place({ kind: 'scarab', x, z, vx: 1.4, vz: 1.4, face: face + Math.sin(t * (b.held ? 9 : 2.4) + i * 2) * 0.12, age: 9, stun: 0, seed: i / 5 }, t);
       if (mode === 'lost' && i === 4) hero.skull.localToWorld(b.root.position.set(0.24, 0.66, 0.1));
       b.ring.visible = false; b.body.position.y = Math.max(0, Math.sin(t * 7 + i * 1.9)) * (mode === 'lost' ? 0.1 : 0.16);
     });
     // Behind: the forge itself, awake on the title and after a win, dark after a loss.
-    view.time += dt; const lost = mode === 'lost';
+    view.time += dt; const lost = mode === 'lost' || mode === 'held';
     view.forge.update(dt, view.time, lost ? view.shown : [0, 1, 2].map((i) => this.lit(i)), mode === 'won'); view.reactor.update(dt, view.time, lost ? 0 : c.live.length, false); view.space.update(dt, view.time); view.rings.update(dt); view.flash.update(dt); view.orbs.update(dt); view.sparks.update(view.time, this.stage.camera.aspect);
     this.stage.scene.environmentIntensity = lost ? 0.5 : 0.62;
     if ((this.dust -= dt) < 0) { this.dust = lost ? 0.12 : 0.03; const { w } = this, warm = Math.random() < 0.6; view.sparks.add((Math.random() - 0.5) * w * 1.3, Math.random() * 3 - 0.5, 1 + Math.random() * 5, (Math.random() - 0.5) * 0.6, 0.5 + Math.random() * 1.2, 0, warm ? 1.3 : 0.2, warm ? 0.6 : 0.9, warm ? 0.15 : 1.2, 2.2, 0.03, 0.4); }

@@ -70,22 +70,27 @@ export class StarReactor {
     this.light = new T.PointLight(0xffa040, 0, 12, 1.5); this.light.position.y = 2.6; this.root.add(this.light);
     this.beamGlow = beamMaterial(1.2, 0.72, 0.28);
     this.beam = new T.Mesh(new T.CylinderGeometry(1.5, 0.95, 9, 40, 1, true), this.beamGlow); this.beam.position.y = 4.4; this.root.add(this.beam);
+    // Once ECLIPSE is broken the star can be lit: two arrows chase each other round it on the floor.
+    this.call = { value: 0 }; this.clock = { value: 0 };
+    this.invite = new T.Mesh(new T.RingGeometry(1.75, 2.75, 96, 1).rotateX(-Math.PI / 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { uOn: this.call, uTime: this.clock }, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: 'uniform float uOn; uniform float uTime; varying vec3 vP; void main(){ float r = (length(vP.xz) - 1.75), a = fract(atan(vP.z, vP.x) / 3.14159265 + uTime * 0.55); float body = smoothstep(0.17, 0.12, abs(r - 0.5)) * smoothstep(0.1, 0.25, a) * step(a, 0.8), head = step(0.8, a) * smoothstep(0.02, 0.0, abs(r - 0.5) - (0.98 - a) * 2.6); gl_FragColor = vec4(vec3(1.9, 1.25, 0.35) * max(body, head) * uOn, 1.0); }' }));
+    this.invite.position.y = 0.09; this.invite.renderOrder = 3; this.root.add(this.invite);
     this.open = 0.3; this.heat = 0.15;
   }
 
-  snap() { this.open = 0.34; this.heat = 0.12; this.beamGlow.uniforms.uPower.value = 0; }
+  snap() { this.call.value = 0; this.open = 0.34; this.heat = 0.12; this.beamGlow.uniforms.uPower.value = 0; }
 
-  /** `live` restored relays, `ignited` for the finale. Until then it stays a dim ember, well under the light of play. */
-  update(dt, time, live, ignited) {
-    const k = 1 - Math.exp(-dt * 2.6);
-    this.open += ((ignited ? 1.36 : [0.34, 0.62, 0.94, 1.3][live]) - this.open) * k;
-    this.heat += ((ignited ? 1.25 : [0.12, 0.25, 0.4, 0.62][live]) - this.heat) * k;
+  /** `live` restored relays, `ignited` for the finale, `ready` when one loop round it would light it. Until then it stays a dim ember, well under the light of play. */
+  update(dt, time, live, ignited, ready = false) {
+    const k = 1 - Math.exp(-dt * 2.6); this.clock.value = time; this.call.value += ((ready ? 0.85 + 0.25 * Math.sin(time * 8) : 0) - this.call.value) * Math.min(1, dt * 8); this.invite.visible = this.call.value > 0.01;
+    this.open += ((ignited || ready ? 1.36 : [0.34, 0.62, 0.94, 1.3][live]) - this.open) * k;
+    this.heat += ((ignited ? 1.25 : ready ? 0.8 : [0.12, 0.25, 0.4, 0.62][live]) - this.heat) * k;
     this.blades.forEach((b) => { b.position.x = this.open; });
     this.star.update(time, this.heat);
     this.star.root.position.y = -0.75 + this.heat * 0.12;
     this.star.root.scale.setScalar(1 + Math.max(0, this.heat - 1) * 1.6);
     this.light.intensity = 3 + this.heat * 21;
-    const beam = this.beamGlow.uniforms.uPower; beam.value += ((ignited ? 1.5 : live === 3 ? 0.35 : 0) - beam.value) * k;
+    const beam = this.beamGlow.uniforms.uPower; beam.value += ((ignited ? 1.5 : ready ? 0.7 : live === 3 ? 0.35 : 0) - beam.value) * k;
     this.beam.visible = beam.value > 0.01;
   }
 }

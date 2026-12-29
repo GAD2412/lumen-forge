@@ -253,19 +253,19 @@ export class ForgeWorld {
     const k = this.kilo, { trail } = this, spots = [];
     for (let i = 0; i + 1 < trail.length && this.headS - trail[i + 1].s >= TRAIL.neck; i += 3) {
       const d = Math.hypot(trail[i].x - k.x, trail[i].z - k.z);
-      if (d < CONDUIT.reach) spots.push({ d, x: trail[i].x, z: trail[i].z, via: [], poly: () => [...trail.slice(i), k] });
+      if (d < CONDUIT.reach) spots.push({ d, x: trail[i].x, z: trail[i].z, via: [], lent: 0, poly: () => [...trail.slice(i), k] });
     }
     if (this.anchors.length > 0) for (const conduit of this.conduits) {
       const p = nearestOnConduit(conduit, k.x, k.z);
       if (!p || p.d > CONDUIT.reach || p.d < 0.05) continue;
       const region = this.bestRegion(p);
-      if (region) spots.push({ d: p.d, x: p.x, z: p.z, via: region.via, poly: () => region.poly });
+      if (region) spots.push({ d: p.d, x: p.x, z: p.z, via: region.via, lent: region.lent, poly: () => region.poly });
     }
     let best = null;
     for (const s of spots) {
       const poly = s.poly(), caught = this.foes.filter((f) => this.capturable(f) && encloses(poly, f.x, f.z, 0));
-      const g = this.guardian, guardian = Boolean(g && g.state === 'open' && encloses(poly, g.x, g.z, 0)), worth = caught.length + (guardian ? 6 : 0) - s.d * 0.25;
-      if ((caught.length > 0 || guardian) && polygonArea(poly) >= TRAIL.minArea && (best === null || worth > best.worth)) best = { x: s.x, z: s.z, held: caught.map((f) => f.id), guardian, via: s.via, poly, worth };
+      const g = this.guardian, guardian = Boolean(g && g.state === 'open' && encloses(poly, g.x, g.z, 0)), star = this.ignitable && encloses(poly, STAR.x, STAR.z, 0), worth = caught.length + (guardian ? 6 : 0) + (star ? 9 : 0) - s.d * 0.25;
+      if ((caught.length > 0 || guardian || star) && polygonArea(poly) >= TRAIL.minArea && (best === null || worth > best.worth)) best = { x: s.x, z: s.z, held: caught.map((f) => f.id), guardian, star, via: s.via, lent: s.lent, poly, worth };
     }
     return best;
   }
@@ -542,7 +542,7 @@ export class ForgeWorld {
     return {
       score: this.score, time: this.time, survived: this.survived, outcome: this.outcome, ignited: this.ignited, guardianDown: this.guardianDown,
       captured: s.captured, largest: s.largest, bestChain: s.bestChain, relays: this.relaysLive, hits: s.hits, tally: { ...this.tally },
-      goals: { survive: this.survived, relays: this.relaysLive === 3, flawless: this.flawless },
+      goals: { relays: this.relaysLive === 3, guardian: this.guardianDown, ignite: this.ignited },
     };
   }
 }
