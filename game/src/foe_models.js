@@ -112,6 +112,16 @@ function glare(kit, m, x, y, z, r, tilt = 0.5) {
   for (const s of [1, -1]) kit.add(m.white, ball(r, 18, 12), { p: [s * x, y, z], s: [1, 0.86, 0.6] }).add(m.rubber, ball(r * 0.42, 12, 8), { p: [s * (x - r * 0.25), y - r * 0.1, z + r * 0.5] }).add(m.rubber, box(r * 2.5, r * 0.95, r * 1.7, r * 0.2), { p: [s * x, y + r * 0.72, z + r * 0.12], r: [0.15, 0, s * tilt] });
 }
 
+let sign = null;
+/** A red road sign with a white bang: the one thing on the floor that says keep away. */
+function warning() {
+  if (sign) return sign;
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(64, 16); g.lineTo(116, 108); g.lineTo(12, 108); g.closePath(); g.lineWidth = 20; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = g.strokeStyle = '#f01818'; g.lineWidth = 7; g.stroke(); g.fill();
+  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(55, 42); g.lineTo(73, 42); g.lineTo(69, 80); g.lineTo(59, 80); g.fill(); g.beginPath(); g.arc(64, 94, 8, 0, 7); g.fill();
+  sign = new T.CanvasTexture(c); sign.colorSpace = T.SRGBColorSpace; return sign;
+}
+
 /** A lance with wings. It rears back, dashes nose first, and sticks in the floor. */
 export class StingerModel extends FoeModel {
   constructor(m, marks) {
@@ -144,6 +154,7 @@ export class StingerModel extends FoeModel {
       w.into(hinge); hinge.userData = { s, k };
       return hinge;
     });
+    this.sign = new T.Sprite(new T.SpriteMaterial({ map: warning(), depthTest: false })); this.sign.scale.set(1.5, 1.5, 1); this.sign.renderOrder = 9; this.root.add(this.sign);
     const reach = STINGER.dash * STINGER.dashTime + 0.8;
     this.lane = new T.Mesh(new T.PlaneGeometry(1.15, reach).rotateX(-Math.PI / 2), marks.lane.clone());
     this.lane.material.map = marks.lane.map.clone(); this.lane.material.map.repeat.set(1, 2.6);
@@ -159,7 +170,7 @@ export class StingerModel extends FoeModel {
     this.fly.rotation.set((aiming ? -0.42 * charge : dash ? 0.12 : 0.05) + dig * 0.95, dig * 0.2 * tug + (locked ? 0.07 * tug : 0), dig * 0.16 * Math.sin(time * 23)); // nose down in the floor, tugging to get it out
     this.fly.scale.set(dash ? 0.86 : 1, dash ? 0.86 : 1, dash ? 1.3 : 1 - 0.12 * charge);
     this.tail.forEach((t, i) => { t.rotation.x = aiming ? 0.34 + 0.12 * Math.sin(time * 40) * charge : (stuck ? 0.3 : 0.16) + Math.sin(time * (stuck ? 19 : 3) + i) * (stuck ? 0.22 : 0.06); });
-    this.lane.visible = aiming;
+    this.lane.visible = aiming; this.sign.visible = !stuck; this.sign.position.y = 3 + 0.1 * Math.abs(Math.sin(time * (aiming ? 14 : 5)));
     if (aiming) { this.aim.rotation.y = foe.aim; this.lane.material.map.offset.y = time * (locked ? 5 : 2.2); this.lane.material.color.copy(glowColor(0xff3a1c, locked ? 1.9 + 0.5 * tug : 0.35 + 0.9 * charge)); } // it brightens while it takes aim, and blazes once the line is locked
   }
 }

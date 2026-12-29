@@ -128,7 +128,7 @@ export class CircuitFlash {
       const fill = new T.Mesh(shape, additive({ blending: T.NormalBlending, uniforms, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }', fragmentShader: `uniform float uT; uniform vec3 uC; uniform vec3 uMid; uniform float uA; varying vec3 vP;
         float hex(vec2 p){ p.x *= 1.1547; p.y += mod(floor(p.x), 2.0) * 0.5; p = abs(fract(p) - 0.5); return abs(max(p.x * 1.5 + p.y, p.y * 2.0) - 1.0); }
         void main(){ float r = length(vP.xz - uMid.xy) / uMid.z, front = 1.0 - uT * 1.25; float lattice = smoothstep(0.12, 0.0, hex(vP.xz * 1.9)); float off = (r - front) * 7.0, edge = exp(-off * off); float flash = exp(-uT * 7.0);
-          gl_FragColor = vec4(uC * (0.3 + flash * 0.4 + lattice * 0.24 + edge * 0.4), uA * (1.0 - smoothstep(0.6, 1.0, uT))); }` }));
+          gl_FragColor = vec4(uC * (0.42 + flash * 0.4 + lattice * 0.05 + edge * 0.4), uA * (1.0 - smoothstep(0.6, 1.0, uT))); }` }));
       fill.renderOrder = 1; fill.frustumCulled = false; fill.visible = false; scene.add(fill);
       const holder = new T.Group(); scene.add(holder);
       const rope = new Strip(holder, 480, false, `uniform float uT; varying vec3 vD; void main(){ float c = smoothstep(0.45, 0.0, abs(vD.x)), run = uT * 2.1 - vD.z; float pulse = smoothstep(0.16, 0.0, abs(run - 0.05)) + 0.35 * step(0.0, run);
@@ -148,7 +148,7 @@ export class CircuitFlash {
   }
 
   /** A faint pool of mint where a loop is about to shut, so what it will take can be read at a glance. */
-  promise(poly, time) { const { soon } = this; soon.fill.visible = Boolean(poly); if (!poly) return; if (poly !== soon.poly) { soon.poly = poly; this.pour(soon, poly); } soon.uniforms.uT.value = 0.3; soon.uniforms.uA.value = 0.5 + 0.12 * Math.sin(time * 9); }
+  promise(poly, time) { const { soon } = this; soon.fill.visible = Boolean(poly); if (!poly) return; if (poly !== soon.poly) { soon.poly = poly; this.pour(soon, poly); } soon.uniforms.uT.value = 0.3; soon.uniforms.uA.value = 0.66 + 0.1 * Math.sin(time * 9); }
 
   /** `gold`: the last side, from the last corner back to the first, is a golden gate. */
   fire(poly, hex, gold = false) {

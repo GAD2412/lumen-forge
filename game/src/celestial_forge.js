@@ -110,7 +110,7 @@ export class CelestialForge {
       if (Math.abs(this.wallOpen[i] - code) < 0.002) continue;
       this.wallOpen[i] = code; const front = Math.max(0, Math.sin(a)); // toward the camera it stands lower, never in front of play
       at.position.set(Math.cos(a) * (ARENA_RADIUS + 0.56), 0.06, Math.sin(a) * (ARENA_RADIUS + 0.56)); at.rotation.set(0.12 - front * 0.75 - open * (1.12 - front * 0.4), -a - Math.PI / 2, 0); at.scale.setScalar(1); at.scale.y = 1 - front * 0.35; at.updateMatrix();
-      tint.setRGB(1.1, 0.62, 0.14).lerp(black, 1 - open).lerp(HEAT, heat); if (ignited) tint.setRGB(1.3, 0.85, 0.35);
+      tint.setRGB(0.3, 0.17, 0.06).lerp(black, 1 - open).lerp(HEAT, heat); if (ignited) tint.setRGB(1.3, 0.85, 0.35);
       for (const mesh of this.wall) { mesh.setMatrixAt(i, at.matrix); mesh.instanceMatrix.needsUpdate = true; }
       this.wall[2].setColorAt(i, tint); this.wall[2].instanceColor.needsUpdate = true;
     }

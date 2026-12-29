@@ -1,9 +1,7 @@
-// Everything written on the screen: title, score, clock, combo, gates, guardian bar, hints and the results.
-import { CHAIN, ECLIPSE, GATE, PHASES, PLAYER, RANKS, RUN_SECONDS } from './forge_rules.js';
+// Everything written on the screen: title, score, clock, combo, guardian bar, hints and the results.
+import { CHAIN, ECLIPSE, PHASES, PLAYER, RANKS, RUN_SECONDS } from './forge_rules.js';
 
 const ARROW = (turn) => `<i><svg viewBox="0 0 20 20" style="rotate:${turn}deg"><path d="M10 3l8 12H2z"/></svg></i>`;
-const TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="#62f5b1" stroke-width="4"><path d="M3 13l6 6L21 5"/></svg>';
-const CROSS = '<svg viewBox="0 0 24 24" fill="none" stroke="#8392bb" stroke-width="3"><circle cx="12" cy="12" r="9"/></svg>';
 const number = (n) => Math.round(n).toLocaleString('en-US');
 
 export class ForgeHud {
@@ -14,14 +12,14 @@ export class ForgeHud {
         <div class="strip"><i></i></div>
         <div class="score"><b>0</b><div class="chain"><b>×1</b><div><span>COMBO</span><i></i></div></div></div>
         <div class="clock"><span class="label"></span><b>60</b></div>
-        <div class="state"><div class="hull" role="img"></div><div class="row"><span class="label">GATES</span><div class="gates" role="img"></div></div></div>
+        <div class="state"><div class="hull" role="img"></div></div>
         <div class="banner"></div>
         <div class="boss" hidden><span class="label">ECLIPSE</span><div></div></div>
         <div class="hint panel" hidden></div>
       </section>
       <section class="title" hidden>
-        <p class="tagline">60-SECOND BUG RODEO</p><p class="pitch"><b>Loop the bugs.</b><b>Dodge the danger.</b><b>Power the star.</b></p>
-        <div class="actions"><button class="start" data-act="start">START</button><div class="keys" role="img" aria-label="Move with the arrow keys">${ARROW(0)}${ARROW(-90)}${ARROW(180)}${ARROW(90)}</div></div><p class="rule">Arrow keys only</p>
+        <p class="tagline"><small>60-SECOND</small>BUG RODEO</p><p class="pitch"><b>Loop the bugs.</b><b>Dodge the danger.</b><b>Power the star.</b></p>
+        <div class="actions"><button class="start" data-act="start">START</button><div class="keys" role="img" aria-label="Move with the arrow keys">${ARROW(0)}${ARROW(-90)}${ARROW(180)}${ARROW(90)}</div></div>
       </section>
       <section class="results" hidden></section>
       <div class="corner"><span class="best" hidden></span><button class="sound" data-act="sound" aria-pressed="true">Sound on</button></div>
@@ -29,9 +27,8 @@ export class ForgeHud {
       <div class="live" aria-live="polite"></div>`;
     const $ = (s) => root.querySelector(s); this.root = root; this.$ = $;
     root.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) { b.blur(); act(b.dataset.act); } });
-    this.el = { play: $('.play'), title: $('.title'), results: $('.results'), pause: $('.pause'), score: $('.score>b'), chain: $('.chain'), chainN: $('.chain b'), chainBar: $('.chain i'), clock: $('.clock'), time: $('.clock b'), phase: $('.clock .label'), strip: $('.strip i'), hull: $('.hull'), gates: $('.gates'), boss: $('.boss'), bossBar: $('.boss div'), hint: $('.hint'), banner: $('.banner'), hurt: $('.hurt'), live: $('.live'), best: $('.best'), sound: $('.sound'), corner: $('.corner') };
+    this.el = { play: $('.play'), title: $('.title'), results: $('.results'), pause: $('.pause'), score: $('.score>b'), chain: $('.chain'), chainN: $('.chain b'), chainBar: $('.chain i'), clock: $('.clock'), time: $('.clock b'), phase: $('.clock .label'), strip: $('.strip i'), hull: $('.hull'), boss: $('.boss'), bossBar: $('.boss div'), hint: $('.hint'), banner: $('.banner'), hurt: $('.hurt'), live: $('.live'), best: $('.best'), sound: $('.sound'), corner: $('.corner') };
     this.el.hull.innerHTML = '<svg viewBox="0 0 24 22"><path d="M12 21L2.6 11.6A5.9 5.9 0 0 1 12 4.7a5.9 5.9 0 0 1 9.4 6.9z"/></svg>'.repeat(PLAYER.integrity); this.el.bossBar.innerHTML = '<i></i>'.repeat(ECLIPSE.health);
-    this.el.gates.innerHTML = `<span>${'<i></i>'.repeat(GATE.cells)}</span>`.repeat(3); // a golden gate each, filled bug by bug
     this.pops = Array.from({ length: 12 }, () => { const p = document.createElement('div'); p.className = 'pop'; this.el.play.append(p); return p; }); this.nextPop = 0; this.motions = new Map();
     this.seen = {};
   }
@@ -59,7 +56,6 @@ export class ForgeHud {
     this.once('chain', world.chain, (v) => { el.chain.classList.toggle('on', v > 1); el.chain.classList.toggle('hot', v >= 5); if (v > 1) el.chainN.textContent = `×${v}`; });
     if (world.chain > 1) el.chainBar.style.setProperty('--left', Math.max(0, world.chainClock / CHAIN.window).toFixed(3));
     this.once('hull', world.kilo.integrity, (v) => { [...el.hull.children].forEach((c, i) => c.classList.toggle('gone', i >= v)); el.hull.classList.toggle('low', v === 1); el.hull.setAttribute('aria-label', `Integrity ${v} of ${PLAYER.integrity}`); });
-    world.docks.forEach((d, i) => this.once(`gate${i}`, d.live ? 9 : d.cells, (v) => { const g = el.gates.children[i]; g.classList.toggle('lit', d.live); [...g.children].forEach((c, k) => c.classList.toggle('on', k < v)); el.gates.setAttribute('aria-label', `${world.powered} of 3 golden gates`); }));
     this.once('boss', world.guardian ? world.guardian.health : -1, (v) => { el.boss.hidden = v < 0; [...el.bossBar.children].forEach((c, i) => c.classList.toggle('gone', i >= v)); });
     this.once('hint', hint, (v) => { el.hint.hidden = !v; if (v) el.hint.innerHTML = v; });
     this.animate(dt);
@@ -92,21 +88,19 @@ export class ForgeHud {
   /** `small` stands under the text; `tag` over it, saying why it paid so much. */
   pop(text, at, color, size = 1, small = '', tag = '') {
     // While a banner is up its band is taken: anything that would land there appears just under it.
-    const busy = this.motions.has(this.el.banner), low = innerHeight * 0.27, clear = busy && at.y < low ? low : Math.max(innerHeight * 0.19, at.y), taken = this.pops.filter((o) => this.motions.has(o) && Math.abs(o.at.x - at.x) < innerWidth * 0.16 && Math.abs(o.at.y - clear) < innerHeight * 0.1), y = taken.length ? Math.max(...taken.map((o) => o.at.y)) + innerHeight * 0.1 : clear, p = this.pops[this.nextPop]; p.at = { x: at.x, y }; this.nextPop = (this.nextPop + 1) % this.pops.length; p.textContent = text; if (tag) p.prepend(Object.assign(document.createElement('i'), { textContent: tag })); if (small) p.append(Object.assign(document.createElement('small'), { textContent: small })); p.style.color = color; p.style.fontSize = `${2.5 * size}em`; const high = y < innerHeight * 0.33; p.style.left = `${Math.max(high ? innerWidth * 0.31 : 90, Math.min(high ? innerWidth * 0.62 : innerWidth - 90, at.x))}px`; // up there the corners belong to the score and the gates
+    const busy = this.motions.has(this.el.banner), low = innerHeight * 0.27, clear = busy && at.y < low ? low : Math.max(innerHeight * 0.25, at.y), taken = this.pops.filter((o) => this.motions.has(o) && Math.abs(o.at.x - at.x) < innerWidth * 0.16 && Math.abs(o.at.y - clear) < innerHeight * 0.1), y = taken.length ? Math.max(...taken.map((o) => o.at.y)) + innerHeight * 0.1 : clear, p = this.pops[this.nextPop]; p.at = { x: at.x, y }; this.nextPop = (this.nextPop + 1) % this.pops.length; p.textContent = text; if (tag) p.prepend(Object.assign(document.createElement('i'), { textContent: tag })); if (small) p.append(Object.assign(document.createElement('small'), { textContent: small })); p.style.color = color; p.style.fontSize = `${2.5 * size}em`; const high = y < innerHeight * 0.33; p.style.left = `${Math.max(high ? innerWidth * 0.31 : 90, Math.min(high ? innerWidth * 0.62 : innerWidth - 90, at.x))}px`; // up there the corners belong to the score and the gates
      p.style.top = `${y}px`; this.motions.set(p, { t: 0, life: 1.1, rise: true }); }
 
   results(r, best, isRecord) {
-    const won = r.outcome === 'won', held = r.outcome === 'survived', h1 = won ? 'STAR<br>REIGNITED' : held ? 'STILL DARK' : 'LOOPED!';
-    const why = won ? 'ECLIPSE is broken and the star burns again.' : held ? `You lasted, but the star never lit. ${r.guardianDown ? 'One loop round it wins.' : r.gates === 3 ? 'Loop ECLIPSE when its core opens.' : 'Raise all three gates to weaken ECLIPSE.'}` : `The bugs roped KILO with ${Math.ceil(RUN_SECONDS - r.time)} seconds to go.`;
+    const won = r.outcome === 'won', held = r.outcome === 'survived', h1 = won ? 'STAR LIT!' : held ? 'STILL DARK' : 'LOOPED!';
+    const left = Math.ceil(RUN_SECONDS - r.time), why = won ? 'ECLIPSE is broken. The star burns!' : held ? `The star never lit. ${r.guardianDown ? 'One loop round it wins.' : r.gates === 3 ? 'Loop ECLIPSE when its core opens.' : 'Raise all three gates.'}` : `Roped with ${left} second${left === 1 ? '' : 's'} to go!`;
     const facts = [[r.captured, 'Bugs'], [r.largest, 'Best loop'], [`×${r.bestChain}`, 'Combo']];
-    const goals = [['gates', `Gates ${r.gates}/3`], ['guardian', 'ECLIPSE'], ['ignite', 'Star lit']]; // the way to a win, in order
     const at = RANKS.findIndex(([, from]) => r.score >= from), rank = RANKS[at], next = RANKS[at - 1];
     this.el.results.className = `results ${r.outcome}`;
     this.el.results.innerHTML = `<small class="kicker">${won ? 'YOU WIN' : held ? 'TIME UP' : 'GAME OVER'}</small><h1>${h1}</h1><p>${why}</p>
       <div class="total"><span class="rank">RANK<b>${rank[0]}</b></span><b>${number(r.score)}</b>${isRecord ? '<span class="new">NEW RECORD</span>' : `<span>Best<br>${number(best)}</span>`}</div>${next ? `<p class="next"><b>${number(next[1] - r.score)}</b> more for rank <b>${next[0]}</b></p>` : ''}
       <div class="facts">${facts.map(([v, k]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>
-      <ul class="goals">${goals.map(([k, t]) => `<li class="${r.goals[k] ? 'done' : ''}" aria-label="${t}: ${r.goals[k] ? 'done' : 'not yet'}">${r.goals[k] ? TICK : CROSS}${t}</li>`).join('')}</ul>
       <div class="actions"><button class="start" data-act="start">PLAY AGAIN</button><button class="quiet" data-act="title">Title</button></div>`;
-    this.say(`${h1.replace('<br>', ' ')}. Score ${number(r.score)}.`);
+    this.say(`${h1}. Score ${number(r.score)}.`);
   }
 }

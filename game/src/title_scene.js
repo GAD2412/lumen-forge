@@ -106,7 +106,7 @@ export class TitleScene {
     const { eyes } = this.mount, white = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.18, emissive: 0xcfd8ff, emissiveIntensity: 0.32 }), pupils = new Kit(); // terror: wide white eyes and pin-sharp pupils
     eyes.traverse((o) => { if (o.material === m.lampEye) o.material = white; else if (o.material) o.visible = false; });
     for (const q of [1, -1]) pupils.add(m.ink, ball(0.056, 20, 14), { p: [q * 0.158, 0.022, 0.12], s: [1, 1.1, 0.4] }).add(m.white, ball(0.017, 12, 8), { p: [q * 0.158 - 0.018, 0.046, 0.141], s: [1, 1, 0.4] }); pupils.into(eyes);
-    this.threat = new StingerModel(m, marks); const lamp = new T.PointLight(0xffd0b0, 9, 2.6, 1.6); lamp.position.set(-0.3, 1.6, 1.6); this.threat.body.add(lamp); this.root.add(this.threat.root);
+    this.threat = new StingerModel(m, marks); this.threat.sign.removeFromParent(); const lamp = new T.PointLight(0xffd0b0, 9, 2.6, 1.6); lamp.position.set(-0.3, 1.6, 1.6); this.threat.body.add(lamp); this.root.add(this.threat.root);
     this.backdrop = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ depthWrite: false, depthTest: false, uniforms: { uTime: { value: 0 }, uAspect: { value: 1.6 }, uHeat: { value: 1 }, uNear: { value: new T.Vector3() }, uFar: { value: new T.Vector3() } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy * 2.0, 1.0, 1.0); }', fragmentShader: BURST })); this.backdrop.renderOrder = -10; this.backdrop.frustumCulled = false; this.root.add(this.backdrop);
     this.warm = new T.PointLight(0xff6a9a, 0, 30, 1.2); this.root.add(this.warm);
     this.time = 0; this.mode = null; this.heat = 1; this.dust = 0;
@@ -119,7 +119,7 @@ export class TitleScene {
     if (!mode) { this.stage.camera.fov = 24; this.stage.camera.updateProjectionMatrix(); view.kilo.root.visible = view.halo.visible = view.shadow.visible = true; this.stage.bloom.strength = 0.24; return; }
     this.stage.bloom.strength = 0.16;
     view.kilo.root.visible = view.halo.visible = view.shadow.visible = false; view.trail.floor.mesh.visible = view.trail.curtain.mesh.visible = false; view.eclipse.root.visible = false; view.marks.show(null, 0); view.ties.show(null, null, 0); view.edge.show(null, 0); view.flash.promise(null); view.orbs.clear(); view.cast.clear();
-    this.hero.resetPose(); const title = mode === 'title'; this.word.root.visible = this.mount.root.visible = this.threat.root.visible = title; const sky = this.backdrop.material.uniforms; sky.uNear.value.set(...STAGES[mode].near); sky.uFar.value.set(...STAGES[mode].far); view.arena.visible = view.space.root.visible = false; this.prize.root.visible = mode === 'won'; this.star.rings.forEach(({ g }) => { g.visible = false; });
+    this.hero.resetPose(); const title = mode === 'title'; this.word.root.visible = this.mount.root.visible = this.threat.root.visible = title; const sky = this.backdrop.material.uniforms; sky.uNear.value.set(...STAGES[mode].near); sky.uFar.value.set(...STAGES[mode].far); view.arena.visible = view.space.root.visible = false; this.prize.root.visible = mode === 'won'; this.star.root.visible = !title; this.star.rings.forEach(({ g }) => { g.visible = false; });
     this.layout();
   }
 

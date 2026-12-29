@@ -12,8 +12,8 @@ const ease = (t) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 -
 const STRIP = `uniform float uTime; uniform float uLit; uniform float uFull; uniform float uUse; varying vec2 vUv;
   void main(){ float d = abs(vUv.y - 0.5) * 2.0, far = abs(vUv.x - 0.5) * 2.0, on = smoothstep(0.0, 0.03, far - (1.0 - uFull));
     float run = fract(far * 4.0 - d * 0.35 - uTime * 1.2), arrow = smoothstep(0.0, 0.08, run) * smoothstep(0.55, 0.45, run) * smoothstep(0.7, 0.6, d), rim = smoothstep(0.8, 0.86, d);
-    vec3 gold = mix(mix(vec3(0.98,0.5,0.03), vec3(1.25,1.0,0.55), arrow), vec3(1.5,1.05,0.4), rim) * mix(0.3, 1.15, uUse);
-    vec3 dark = mix(vec3(0.16,0.1,0.05), vec3(0.4,0.26,0.1), rim); gl_FragColor = vec4(mix(dark, gold, on), smoothstep(1.0, 0.94, d) * uLit); }`;
+    vec3 gold = mix(mix(vec3(0.98,0.5,0.03), vec3(1.25,1.0,0.55), arrow), vec3(1.5,1.05,0.4), rim) * mix(0.42, 1.15, uUse);
+    vec3 dark = mix(vec3(0.16,0.1,0.05), vec3(0.4,0.26,0.1), rim); gl_FragColor = vec4(mix(dark, gold, on), smoothstep(1.0, 0.94, d) * uLit * mix(max(rim, arrow * 0.35), 1.0, max(uUse, 1.0 - on))); }`;
 
 export class GoldenGate {
   constructor(root, spokes, m, index) {
