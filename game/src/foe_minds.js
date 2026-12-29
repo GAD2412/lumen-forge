@@ -1,5 +1,5 @@
 // What each enemy wants, and how it warns before it acts. Movement only: damage and capture live in forge_world.js.
-import { ARENA_RADIUS, ECLIPSE, FOES, MINE, POWER, RELAY, RUN_SECONDS, SCARAB, SEVER, SPAWN, STINGER, TRAIL, WISP, YIELD } from './forge_rules.js';
+import { ARENA_RADIUS, BUMP, ECLIPSE, FOES, MINE, POWER, RELAY, RUN_SECONDS, SCARAB, SEVER, SPAWN, STINGER, TRAIL, WISP, YIELD } from './forge_rules.js';
 import { crossSegments, distanceToSegment } from './loop_geometry.js';
 
 const TAU = Math.PI * 2;
@@ -59,23 +59,22 @@ function scarabMind(world, foe, dt) {
   steer(foe, (dx / d) * v + (kx / near) * shy + px + lane.x, (dz / d) * v + (kz / near) * shy + pz + lane.z, SCARAB.grip, dt);
 }
 
-/** A swarm drifts between places worth fighting over: dormant relays, KILO, or a random spot. */
+/** A swarm grazes along the ring, away from KILO and never through the middle, or gathers at a dormant relay near it. */
 export function moveSwarms(world, dt) {
   for (const swarm of world.swarms) {
     swarm.wait -= dt;
     if (swarm.wait <= 0) {
       swarm.wait = 2 + world.random() * 1.6;
       const roll = world.random();
-      const dormant = world.relays.filter((r) => !r.live);
-      if (roll < 0.42 && dormant.length > 0) {
+      const here = Math.atan2(swarm.z, swarm.x), dormant = world.relays.filter((r) => !r.live && r.x * swarm.x + r.z * swarm.z > 0);
+      if (roll < SCARAB.relay && dormant.length > 0) {
         const r = dormant[Math.floor(world.random() * dormant.length)];
         const a = world.random() * TAU;
         swarm.tx = r.x + Math.cos(a) * 1.9; swarm.tz = r.z + Math.sin(a) * 1.9;
-      } else if (roll < 0.42 + over(SCARAB.hunt, world)) {
-        swarm.tx = world.kilo.x; swarm.tz = world.kilo.z;
-      } else {
-        const a = world.random() * TAU, d = Math.sqrt(world.random()) * 6.8;
+      } else for (let i = 0; i < 4; i += 1) {
+        const a = here + (world.random() < 0.5 ? -1 : 1) * (0.4 + world.random() * 0.9), d = SCARAB.graze[0] + world.random() * (SCARAB.graze[1] - SCARAB.graze[0]);
         swarm.tx = Math.cos(a) * d; swarm.tz = Math.sin(a) * d;
+        if (Math.hypot(swarm.tx - world.kilo.x, swarm.tz - world.kilo.z) > SCARAB.wary) break;
       }
     }
     const pace = 1.0 + 0.9 * (world.time / 60);
@@ -96,11 +95,14 @@ function stingerMind(world, foe, dt) {
     if (foe.clock > 1.1 + foe.seed && d < STINGER.range) { setState(foe, 'aim'); world.emit('warn', { x: foe.x, z: foe.z, kind: 'stinger' }); }
   } else if (foe.state === 'aim') {
     steer(foe, 0, 0, 9, dt);
-    if (foe.clock < STINGER.aim * STINGER.lock) foe.aim = Math.atan2(dx, dz); // the line locks before the dash, so it can be dodged
+    if (foe.clock < STINGER.aim * STINGER.lock) foe.aim = Math.atan2(dx + kilo.vx * STINGER.lead, dz + kilo.vz * STINGER.lead); // the line locks before the dash, so it can be dodged
     turnTo(foe, foe.aim, 14 * dt);
     if (foe.clock > STINGER.aim) { setState(foe, 'dash'); world.emit('dash', { x: foe.x, z: foe.z }); }
   } else if (foe.state === 'dash') {
     foe.vx = Math.sin(foe.aim) * STINGER.dash; foe.vz = Math.cos(foe.aim) * STINGER.dash;
+    for (const f of world.foes) if (f.kind === 'scarab' && !(f.stun > 0.4) && Math.hypot(f.x - foe.x, f.z - foe.z) < STINGER.bowl) { // it bowls scarabs over: they lie on their backs, waiting for a loop
+      const dx = f.x - foe.x, dz = f.z - foe.z, d = Math.hypot(dx, dz) || 1; f.vx = (dx / d) * 2.5; f.vz = (dz / d) * 2.5; f.stun = STINGER.daze; world.emit('bowled', { x: f.x, z: f.z });
+    }
     if (foe.clock > STINGER.dashTime) setState(foe, 'rest');
   } else {
     steer(foe, 0, 0, 6, dt);
@@ -225,6 +227,18 @@ export function keepOnFloor(world, body, dt) {
 
 export const mineArmed = (foe) => foe.age > MINE.arm;
 
+/** The only two machines that hurt KILO: an armed mine, and a Stinger until its sting is stuck in the floor. */
+export const dangerous = (foe) => (foe.kind === 'mine' ? mineArmed(foe) : foe.kind === 'stinger' && foe.state !== 'rest' && foe.stun <= 0 && foe.age >= SPAWN.warp);
+
+/** KILO runs into a harmless machine: it is shoved aside, and a scarab takes its swarm with it. */
+export function bump(world, foe) {
+  const k = world.kilo, dx = foe.x - k.x, dz = foe.z - k.z, d = Math.hypot(dx, dz) || 1;
+  foe.vx = (dx / d) * BUMP.push + k.vx * 0.3; foe.vz = (dz / d) * BUMP.push + k.vz * 0.3;
+  if (world.time < (foe.bumped ?? -1) + BUMP.again) return;
+  foe.bumped = world.time; world.emit('bump', { x: foe.x, z: foe.z, kind: foe.kind });
+  if (foe.swarm) { foe.swarm.wait = 1.2; foe.swarm.tx = foe.swarm.x + (dx / d) * 3; foe.swarm.tz = foe.swarm.z + (dz / d) * 3; }
+}
+
 export const perchPoint = (i) => ({ x: Math.cos(ECLIPSE.perches[i]) * ECLIPSE.perch, z: Math.sin(ECLIPSE.perches[i]) * ECLIPSE.perch });
 
 /** The guardian: telegraph, strike, then stand open long enough to be circled, then glide to its other perch. */
@@ -240,7 +254,7 @@ export function moveGuardian(world, dt) {
   }
   else if (g.state === 'charge' && g.clock > ECLIPSE.telegraph) { setState(g, 'strike'); world.emit('strike', { attack: g.attack, x: g.x, z: g.z }); world.shortArcs((x, z) => inStrike(g, x, z, 0.5)); }
   else if (g.state === 'strike' && g.clock > ECLIPSE.strike) openGuardian(world, g, 'spent');
-  else if (g.state === 'open' && g.clock > ECLIPSE.open + ECLIPSE.openPerRelay * world.relaysLive) moveOn(g);
+  else if (g.state === 'open' && world.time < ECLIPSE.overheat && g.clock > ECLIPSE.open + ECLIPSE.openPerRelay * world.relaysLive) moveOn(g);
   else if (g.state === 'glide') {
     const t = Math.min(1, g.clock / ECLIPSE.glide), k = t * t * (3 - 2 * t), to = perchPoint(g.perch);
     g.x = g.from.x + (to.x - g.from.x) * k; g.z = g.from.z + (to.z - g.from.z) * k;

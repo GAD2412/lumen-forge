@@ -1,8 +1,8 @@
 // The whole 60-second game as pure rules: no rendering, no DOM, no clock of its own. Same seed + same input = same run.
-import { ARENA_RADIUS, CHAIN, CONDUIT, DIRECTOR, ECLIPSE, FOES, GROUP_BONUS, MINE, PHASES, PLAYER, POWER, RELAY, REWARD, RUN_SECONDS, SPAWN, TRAIL } from './forge_rules.js';
+import { ARENA_RADIUS, CHAIN, CONDUIT, DIRECTOR, ECLIPSE, FOES, groupFactor, MINE, PHASES, PLAYER, POWER, RELAY, REWARD, RUN_SECONDS, SPAWN, TRAIL } from './forge_rules.js';
 import { closeLoop, crossSegments, encloses, findTrailCrossing, polygonArea } from './loop_geometry.js';
 import { CONDUITS, crossNetwork, nearestOnConduit, ownerOf, route, standing } from './circuit_network.js';
-import { inStrike, keepOnFloor, makeFoe, mineArmed, moveFoe, moveGuardian, moveSwarms, openGuardian, perchPoint } from './foe_minds.js';
+import { bump, dangerous, inStrike, keepOnFloor, makeFoe, mineArmed, moveFoe, moveGuardian, moveSwarms, openGuardian, perchPoint } from './foe_minds.js';
 
 const STAR = { x: 0, z: 0 };
 
@@ -29,6 +29,7 @@ export class ForgeWorld {
     this.swarms = [];
     this.relays = RELAY.angles.map((a, i) => ({ index: i, x: Math.cos(a) * RELAY.orbit, z: Math.sin(a) * RELAY.orbit, cells: 0, live: false, liveAt: 0, readyAt: 0 }));
     this.shorted = [0, 0, 0]; // until when each arc is dark
+    this.spent = [0, 0, 0, 0, 0, 0]; // until when each conduit is refilling
     this.fields = []; // GRAVITY wells and TEMPEST storms still at work
     this.guardian = null;
     this.guardianDown = false;
@@ -55,9 +56,11 @@ export class ForgeWorld {
   emit(type, data = {}) { this.events.push({ type, time: this.time, ...data }); }
 
   get relaysLive() { return this.relays.reduce((n, r) => n + (r.live ? 1 : 0), 0); }
-  get ignitable() { return this.guardianDown && this.relaysLive === 3 && !this.ignited; }
+  get ignitable() { return this.guardianDown && !this.ignited; } // breaking ECLIPSE is enough; relays are the way to break it in time
   /** Unhurt to the end, and not by hiding: at least one relay has to be back. */
   get flawless() { return this.survived && this.stats.hits === 0 && this.relaysLive > 0; }
+  /** Three ways a run ends: 'won' with the star burning, 'survived' with it dark, 'looped' when KILO is out. */
+  get outcome() { return !this.over ? null : this.ignited ? 'won' : this.survived ? 'survived' : 'looped'; }
   get survived() { return this.over && this.kilo.integrity > 0; }
 
   /** Advance one fixed step with the held direction (ix, iz), each -1, 0 or 1. */
@@ -162,7 +165,11 @@ export class ForgeWorld {
     }
   }
 
-  get conduits() { return this.options.conduits ? standing(this.relays, this.shorted.map((t) => this.options.arcs && this.time >= t)) : []; }
+  get conduits() {
+    if (!this.options.conduits) return [];
+    const live = standing(this.relays, this.shorted.map((t) => this.options.arcs && this.time >= t));
+    return this.spent.some((t) => this.time < t) ? live.filter((c) => this.time >= this.spent[c.id]) : live;
+  }
 
   /** The region a crossing at `hit` closes with an earlier anchor: along the line, then back through the network. */
   conduitRegion(anchor, hit) {
@@ -307,6 +314,7 @@ export class ForgeWorld {
     const s = this.stats, living = via.length > 0;
     s.circuits += 1;
     s.livingRun = living ? s.livingRun + 1 : 0;
+    for (const id of via) this.spent[id] = this.time + CONDUIT.refill;
     if (living) { s.living += 1; s.bestLivingRun = Math.max(s.bestLivingRun, s.livingRun); }
     s.bestChain = Math.max(s.bestChain, this.chain);
     const power = this.options.power ? CONDUIT.power[via.length] : 1;
@@ -317,7 +325,7 @@ export class ForgeWorld {
       poly, x: at.x, z: at.z, via, lent, power, points, chain: this.chain, relay: relay ? relay.index : -1, run: s.livingRun,
       caught: caught.map((f) => ({ id: f.id, kind: f.kind, x: f.x, z: f.z })), area: polygonArea(poly),
     });
-    this.extendChain();
+    this.extendChain(caught.length > 0 && caught.length < CHAIN.raise ? 0 : 1);
     if (relay) this.chargeRelay(relay, caught.length);
     if (guardianHit) this.hurtGuardian(ECLIPSE.loop[living ? 1 : 0], 'loop');
     if (igniting) this.igniteStar();
@@ -332,8 +340,7 @@ export class ForgeWorld {
 
   scoreCapture(caught, power = 1) {
     const base = caught.reduce((n, f) => n + FOES[f.kind].score, 0);
-    const group = 1 + GROUP_BONUS * Math.min(caught.length - 1, 5);
-    const points = Math.round(base * this.chain * group * power) * (this.ignited ? 2 : 1);
+    const points = Math.round(base * groupFactor(caught.length) * this.chain * power) * (this.ignited ? 2 : 1);
     this.score += points;
     this.tally.captures += points;
     const s = this.stats;
@@ -344,8 +351,8 @@ export class ForgeWorld {
     return points;
   }
 
-  extendChain() {
-    this.chain = Math.min(CHAIN.max, this.chain + 1);
+  extendChain(by) {
+    this.chain = Math.min(CHAIN.max, this.chain + by);
     this.chainClock = CHAIN.window;
   }
 
@@ -390,6 +397,7 @@ export class ForgeWorld {
   /** `by`: 'loop', 'network' as it lands, 'relay' as one comes back, or 'solar'. */
   hurtGuardian(amount, by) {
     const g = this.guardian;
+    if (!g) return; // the same loop can restore a relay whose strike already broke it
     g.health = Math.max(0, g.health - amount);
     g.recoil = ECLIPSE.recoil;
     this.emit('guardianHit', { x: g.x, z: g.z, health: g.health, amount, by });
@@ -421,12 +429,12 @@ export class ForgeWorld {
 
   checkHarm() {
     const k = this.kilo;
-    if (k.mercy > 0) return;
+    for (const f of this.foes) if (!f.gone && f.kind !== 'mine' && f.age >= SPAWN.warp && !dangerous(f) && Math.hypot(f.x - k.x, f.z - k.z) < (f.radius + k.radius) * PLAYER.graze) bump(this, f);
+    if (k.mercy > 0 || this.ignited) return; // the star tames everything: a run that is won cannot be lost
     const g = this.guardian;
     let source = null;
     for (const f of this.foes) {
-      if (f.gone || f.stun > 0 || f.age < SPAWN.warp || (f.kind === 'mine' && !mineArmed(f))) continue;
-      if (Math.hypot(f.x - k.x, f.z - k.z) < (f.radius + k.radius) * PLAYER.graze) { source = f; break; }
+      if (!f.gone && dangerous(f) && Math.hypot(f.x - k.x, f.z - k.z) < (f.radius + k.radius) * PLAYER.graze) { source = f; break; }
     }
     if (!source && g && g.state !== 'arrive') {
       if (inStrike(g, k.x, k.z, k.radius)) source = g;
@@ -472,7 +480,7 @@ export class ForgeWorld {
     if (!this.ignited && room('mine') && this.random() < 0.3) this.spawnOne('mine');
     if (threat >= wanted) return;
     const menu = [['scarab', count('scarab') < 4 ? 6 : 2.5]];
-    for (const [kind, weight] of [['stinger', [0, 2.6, 1.7, 1.6, 0.8]], ['sever', [0, 0, 2.4, 1.3, 0.6]], ['wisp', [0, 0, 0, 2.6, 1.4]]]) if (room(kind)) menu.push([kind, weight[this.phase]]);
+    if (!this.ignited) for (const [kind, weight] of [['stinger', [0, 2.6, 1.7, 1.6, 0.8]], ['sever', [0, 0, 2.4, 1.3, 0.6]], ['wisp', [0, 0, 0, 2.6, 1.4]]]) if (room(kind)) menu.push([kind, weight[this.phase]]);
     let roll = this.random() * menu.reduce((n, m) => n + m[1], 0);
     const pick = (menu.find((m) => (roll -= m[1]) <= 0) ?? menu[0])[0];
     if (pick === 'scarab') {
@@ -532,7 +540,7 @@ export class ForgeWorld {
   report() {
     const s = this.stats;
     return {
-      score: this.score, time: this.time, survived: this.survived, ignited: this.ignited, guardianDown: this.guardianDown,
+      score: this.score, time: this.time, survived: this.survived, outcome: this.outcome, ignited: this.ignited, guardianDown: this.guardianDown,
       captured: s.captured, largest: s.largest, bestChain: s.bestChain, relays: this.relaysLive, hits: s.hits, tally: { ...this.tally },
       goals: { survive: this.survived, relays: this.relaysLive === 3, flawless: this.flawless },
     };

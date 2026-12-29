@@ -1,8 +1,8 @@
 // A pilot that plays by the same rules as a person: it only holds arrow directions. Tests use it to look for exploits
 // and unfair moments, and the ?shot= scenes use it so every screenshot is a real run.
 // It imagines flying each circle worth drawing, counts who would be inside and who would be in the way, and flies the best.
-import { ARENA_RADIUS, CONDUIT, ECLIPSE, FOES, PLAYER, POWER, RELAY, SPAWN, STINGER, WISP } from './forge_rules.js';
-import { mineArmed } from './foe_minds.js';
+import { ARENA_RADIUS, CHAIN, CONDUIT, ECLIPSE, FOES, groupFactor, PLAYER, POWER, RELAY, SPAWN, STINGER, WISP } from './forge_rules.js';
+import { dangerous } from './foe_minds.js';
 import { insidePolygon } from './loop_geometry.js';
 import { crossNetwork, route } from './circuit_network.js';
 
@@ -96,7 +96,7 @@ export class Autopilot {
       angle = a;
       const soon = Math.max(0.25, 1 - t * 0.3);
       for (const f of world.foes) {
-        if (f.stun > t || f.age + t < SPAWN.warp) continue;
+        if (f.kind === 'mine' ? f.age + t < 1.3 : f.kind !== 'stinger' || f.stun > t || f.state === 'rest' || f.age + t < SPAWN.warp) continue;
         const glide = f.kind === 'stinger' && f.state === 'dash' ? Math.min(t, STINGER.dashTime - f.clock) : Math.min(t, 0.9);
         const d = Math.hypot(f.x + f.vx * glide - k.x, f.z + f.vz * glide - k.z) - (f.radius + PLAYER.radius) * PLAYER.graze;
         if (d < 0.45) risk += soon * (0.45 - d) * 260;
@@ -125,7 +125,7 @@ export class Autopilot {
       caught += 1; base += FOES[f.kind].score;
     }
     const { options } = world, power = options.power ? CONDUIT.power[tie.conduit === hit.conduit ? 1 : 2] : 1;
-    let gain = base * power * (1 + 0.12 * Math.min(5, Math.max(0, caught - 1))) * Math.sqrt(world.chain);
+    let gain = base * power * catchWorth(caught, world);
     const dormant = caught > 0 && options.feed ? world.relays.find((r) => !r.live) : null;
     if (dormant) gain += goals * 380 * Math.min(caught, RELAY.cells - dormant.cells);
     if (g && g.state === 'open' && t < openLeft(world, g) && insidePolygon(poly, g.x, g.z)) gain += goals * 1300 * 1.5;
@@ -143,7 +143,7 @@ export class Autopilot {
       if (d > reach || (f.kind === 'wisp' && !openAt(f, t))) continue;
       caught += 1; base += FOES[f.kind].score;
     }
-    let gain = base * (1 + 0.12 * Math.min(5, Math.max(0, caught - 1))) * Math.sqrt(world.chain);
+    let gain = base * catchWorth(caught, world);
     if (caught > 0) for (const r of world.relays) if (!r.live && Math.hypot(r.x - plan.x, r.z - plan.z) < reach) gain += goals * 380 * Math.min(caught, RELAY.cells - r.cells);
     if (g && Math.hypot(g.x - plan.x, g.z - plan.z) < reach) {
       if (g.state === 'open' && t < openLeft(world, g)) gain += goals * 1300;
@@ -158,7 +158,7 @@ export class Autopilot {
     const k = world.kilo, g = world.guardian;
     const push = (x, z, power) => { const m = Math.hypot(x, z) || 1; want.x += (x / m) * power * this.skill.fear; want.z += (z / m) * power * this.skill.fear; };
     for (const f of world.foes) {
-      if (f.stun > 0.15 || f.age < SPAWN.warp * 0.6 || (f.kind === 'mine' && !mineArmed(f) && f.age < 0.6)) continue;
+      if (!dangerous(f) && !(f.kind === 'mine' && f.age > 0.6)) continue;
       const ax = k.x + k.vx * 0.1 - f.x - f.vx * 0.12, az = k.z + k.vz * 0.1 - f.z - f.vz * 0.12, a = Math.hypot(ax, az);
       const reach = f.radius + 1.15;
       if (a < reach) push(ax, az, 2.4 * (1 - a / reach));
@@ -170,6 +170,9 @@ export class Autopilot {
     } else push(g.z - k.z, k.x - g.x, 2);
   }
 }
+
+/** A group is worth more than its parts, and only a real group raises the combo. */
+const catchWorth = (n, world) => groupFactor(n) * Math.sqrt(world.chain) * (n >= CHAIN.raise ? 1.25 : 1);
 
 /** Unit direction that eases a body onto the plan's circle and around it. */
 function heading(k, p) {
@@ -193,7 +196,7 @@ function drift(world, f, t) {
   return { x, z };
 }
 
-const openLeft = (world, g) => ECLIPSE.open + ECLIPSE.openPerRelay * world.relaysLive - g.clock;
+const openLeft = (world, g) => world.time >= ECLIPSE.overheat ? 99 : ECLIPSE.open + ECLIPSE.openPerRelay * world.relaysLive - g.clock;
 
 function openAt(wisp, t) {
   return wisp.state === 'shut' ? t > WISP.shut - wisp.clock + 0.1 : t < WISP.open - wisp.clock - 0.1;

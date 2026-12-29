@@ -5,9 +5,9 @@ export const STEP = 1 / 120;
 export const PHASES = [
   { name: 'FIRST LIGHT', from: 0 },
   { name: 'AWAKENING', from: 10 },
-  { name: 'FRACTURE', from: 22 },
-  { name: 'STAR SURGE', from: 35 },
-  { name: 'ECLIPSE', from: 47 },
+  { name: 'FRACTURE', from: 21 },
+  { name: 'STAR SURGE', from: 32 },
+  { name: 'ECLIPSE', from: 42 },
 ];
 
 export const ARENA_RADIUS = 8.7;
@@ -34,11 +34,15 @@ export const TRAIL = {
 export const CONDUIT = {
   hold: 7.5, // seconds the line lasts from an anchor on, in place of TRAIL.life
   power: [1, 1.5, 2], // points multiplier for a circuit closed by the trail alone, by one conduit, by two of them
+  refill: 3, // seconds a conduit is dark after it has lent a loop its side: the next one has to go another way
   reach: 3.8, // how near KILO has to be to a closing edge before the catch is previewed
 };
 
-export const CHAIN = { window: 5, max: 8 };
-export const GROUP_BONUS = 0.12;
+// A big catch is the whole game: the second machine in a loop pays twice its worth, the third three times, and so on. The
+// combo climbs only on a real group; a smaller catch keeps it alive.
+export const CHAIN = { window: 5, max: 8, raise: 3 };
+export const GROUP_CAP = 8;
+export const groupFactor = (n) => (Math.min(n, GROUP_CAP) + 1) / 2;
 
 export const REWARD = {
   relay: 1500,
@@ -52,7 +56,7 @@ export const REWARD = {
 export const RELAY = {
   orbit: 5.5,
   radius: 0.95,
-  cells: 4, // captured enemies it takes to restore one
+  cells: 3, // captured enemies it takes to restore one
   pulse: 7,
   stun: 1.5,
   recharge: 6, // seconds between two answers of one relay
@@ -76,22 +80,25 @@ export const FOES = {
   mine: { score: 0, radius: 0.62, threat: 0 },
 };
 
+export const BUMP = { push: 6.5, again: 0.3 }; // KILO brushes a harmless machine aside; it hops away and its swarm scatters
+
 export const SPAWN = { warp: 0.75, clearance: 3.6, doze: 4 }; // the first swarm sleeps for a moment: harmless, and easy to circle
 
 // The director, one number per phase: how much threat it keeps on the floor, how often it looks, how big a swarm can be,
 // and the most of each dangerous kind at once. Later phases mix kinds; they do not pile up bodies.
 export const DIRECTOR = {
-  threat: [6.5, 8, 9.5, 11, 9.5], clock: [1.2, 1, 0.9, 0.8, 0.9], swarm: [3, 4, 4, 5, 4], distance: 5.4,
-  caps: { stinger: [0, 1, 2, 2, 2], sever: [0, 0, 1, 1, 1], wisp: [0, 0, 0, 2, 2], mine: [0, 0, 1, 1, 1] },
+  threat: [7, 10, 12, 14, 10], clock: [1.2, 1, 0.9, 0.8, 0.9], swarm: [3, 4, 4, 5, 4], distance: 5.4,
+  caps: { stinger: [0, 2, 3, 4, 2], sever: [0, 0, 1, 1, 1], wisp: [0, 0, 0, 2, 2], mine: [0, 0, 1, 2, 1] },
   perRelay: 0.8, // every live relay draws more of them: a stronger network has more to catch and more to dodge
-  ignited: { threat: 14, clock: 0.45 },
+  ignited: { threat: 16, clock: 0.4 }, // the run is won: tame scarabs pour in until the clock stops
 };
 
 // Scarabs scuttle out of KILO's way, a little less nimbly as the run goes on, and never walk over the drawn line, so
-// what he has fenced in stays in. Backing into them, or cornering them, still hurts.
-export const SCARAB = { pace: [1.3, 2.6], shy: 1.7, push: [4, 1.5], dodge: [11, 6.5], sight: 2.6, lane: 1.2, grip: 9, gap: 1.5, hunt: [0.1, 0.45] };
+// what he has fenced in stays in. They never hurt him: a touch only knocks them aside and scatters the swarm.
+export const SCARAB = { pace: [1.3, 2.6], shy: 1.7, push: [4, 1.5], dodge: [11, 6.5], sight: 2.6, lane: 1.2, grip: 9, gap: 1.5, relay: 0.42, graze: [3.9, 7.2], wary: 4.5 };
 
-export const STINGER = { stalk: 3.1, aim: 1.15, lock: 0.55, dash: 12.5, dashTime: 0.48, rest: 1.9, range: 6 };
+// It hurts from the moment it arrives until its dash is spent; then its sting is stuck in the floor and it is easy prey.
+export const STINGER = { stalk: 3.1, aim: 1, lock: 0.55, dash: 12.5, dashTime: 0.48, rest: 2.4, range: 6, bowl: 1.05, daze: 2.2, lead: 0.45 };
 // How far the slower machines lean out of KILO's lane, so that touching one is a mistake and not an accident.
 export const YIELD = { sever: 4.5, wisp: 4.5 };
 
@@ -100,10 +107,11 @@ export const WISP = { open: 2.6, shut: 1.7, drift: 1.35 };
 export const MINE = { arm: 1.3, life: 15 };
 
 export const ECLIPSE = {
-  arrive: 47,
-  earliest: 37, // with all three relays back it is drawn out early, and there is more time to break it
+  arrive: 42,
+  overheat: 50, // from here on its core no longer closes by itself: the last seconds always leave a way to win
+  earliest: 36, // with all three relays back it is drawn out early, and there is more time to break it
   descend: 1.5,
-  health: 7, // each live relay takes one as it lands
+  health: 6, // each live relay takes one as it lands
   loop: [2, 3], // what one loop round its open core tears off: drawn alone, or closed through the network
   slip: 0.75, // after a loop it breaks away this soon, so every layer takes a window of its own
   short: 3.5, // seconds an arc stays dark where a strike has hit it

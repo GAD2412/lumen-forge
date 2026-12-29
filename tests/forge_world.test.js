@@ -46,12 +46,12 @@ test('an old trail stops closing loops', () => {
   hold(w, [[0, -1, 0.3], [-1, 0, 0.25], [0, 1, 0.6]]);
   assert.equal(seen(w, 'circuit').length, 0);
 });
-test('group bonus and chain multiplier follow the published formula and cap at x8', () => {
-  const w = quietWorld();
-  for (const kind of ['scarab', 'scarab', 'stinger']) place(w, kind, 0, 0);
-  w.completeCircuit(box(2), { x: 0, z: 0 });
-  assert.equal(w.score, Math.round(400 * 1.24)); assert.equal(w.chain, 2);
-  for (let i = 0; i < 12; i += 1) { place(w, 'scarab', 0, 0); w.completeCircuit(box(2), { x: 0, z: 0 }); }
+test('a group pays more than its machines one by one, and only a group raises the combo', () => {
+  const w = quietWorld(), take = (kinds) => { for (const kind of kinds) place(w, kind, 0, 0); w.completeCircuit(box(2), { x: 0, z: 0 }); };
+  take(['scarab', 'scarab', 'stinger']);
+  assert.equal(w.score, 400 * 2, 'three machines: twice their worth'); assert.equal(w.chain, 2);
+  take(['scarab']); assert.equal(w.score, 800 + 100 * 2); assert.equal(w.chain, 2, 'a single keeps the combo but does not raise it');
+  for (let i = 0; i < 12; i += 1) take(['scarab', 'scarab', 'scarab']);
   assert.equal(w.chain, CHAIN.max);
   hold(w, [[0, 0, CHAIN.window + 0.1]]); assert.equal(w.chain, 1);
 });
@@ -136,15 +136,36 @@ test('a sever cuts only the older part of the trail', () => {
 });
 test('several enemies touching KILO at once cost one segment, then mercy holds', () => {
   const w = quietWorld(); w.chain = 3;
-  for (let i = 0; i < 4; i += 1) place(w, 'scarab', w.kilo.x, w.kilo.z, { stun: 0, swarm: { x: 0, z: 0, spread: 1 }, slot: 0 });
+  for (let i = 0; i < 4; i += 1) place(w, 'stinger', w.kilo.x, w.kilo.z, { stun: 0 });
   w.step(STEP, 0, 0); assert.equal(w.kilo.integrity, PLAYER.integrity - 1); assert.equal(w.chain, 1);
   hold(w, [[0, 0, PLAYER.mercy - 0.1]]); assert.equal(w.kilo.integrity, PLAYER.integrity - 1);
+});
+test('only a live sting and an armed mine hurt; every other machine is shoved aside', () => {
+  const touch = (kind, extra) => { const w = quietWorld(); const f = place(w, kind, w.kilo.x + 0.2, w.kilo.z, { stun: 0, swarm: { x: 0, z: 0, spread: 1 }, slot: 0, ...extra }); w.step(STEP, 0, 0); return { lost: PLAYER.integrity - w.kilo.integrity, moved: f.vx > 1, bump: seen(w, 'bump').length }; };
+  for (const [kind, extra] of [['scarab'], ['sever'], ['wisp', { state: 'open' }], ['stinger', { state: 'rest' }]]) { const r = touch(kind, extra); assert.equal(r.lost, 0, kind); assert.ok(r.moved && r.bump === 1, kind); }
+  for (const [kind, extra] of [['stinger', { state: 'aim' }], ['stinger', { state: 'dash', aim: 0 }], ['mine', { age: MINE.arm + 0.1 }]]) assert.equal(touch(kind, extra).lost, 1, kind);
+});
+test('a dash bowls scarabs over; a star that burns cannot be lost', () => {
+  const w = quietWorld(), bug = place(w, 'scarab', 5, 0, { stun: 0, swarm: { x: 5, z: 0, spread: 0.1 }, slot: 0 });
+  place(w, 'stinger', 3, 0, { stun: 0, state: 'dash', aim: Math.PI / 2 }); hold(w, [[0, 0, 0.25]]);
+  assert.ok(bug.stun > 1); assert.equal(seen(w, 'bowled').length, 1);
+  w.ignited = true; place(w, 'mine', w.kilo.x, w.kilo.z, { age: 5, stun: 0 }); hold(w, [[0, 0, 0.1]]); assert.equal(w.kilo.integrity, PLAYER.integrity);
+});
+test('a conduit that has just lent a side is dark until it refills', () => {
+  const w = quietWorld(); w.relays[0].live = true; assert.ok(w.conduits.includes(0));
+  w.spent[0] = w.time + CONDUIT.refill; assert.ok(!w.conduits.includes(0));
+  hold(w, [[0, 0, CONDUIT.refill + 0.05]]); assert.ok(w.conduits.includes(0));
 });
 test('the guardian is only hurt while open, and harder by a Living Circuit', () => {
   const w = quietWorld(); w.summonGuardian(); const g = w.guardian, hit = (via) => { g.recoil = 0; w.completeCircuit(box(3, g.x, g.z), { x: 0, z: 0 }, via); };
   g.state = 'charge'; hit(); assert.equal(g.health, ECLIPSE.health);
   g.state = 'open'; hit(); assert.equal(g.health, ECLIPSE.health - ECLIPSE.loop[0]); hit([0]); assert.equal(g.health, ECLIPSE.health - ECLIPSE.loop[0] - ECLIPSE.loop[1]);
   while (w.guardian) hit(); assert.equal(w.tally.guardian, REWARD.guardian);
+});
+test('one loop can restore the last relay and hold a guardian on its last layer: the relay breaks it, once', () => {
+  const w = quietWorld(); w.relays[0].live = w.relays[1].live = true; w.relays[2].cells = RELAY.cells - 1; w.summonGuardian();
+  const g = w.guardian; g.state = 'open'; g.health = 1; place(w, 'scarab', g.x, g.z + 1.5);
+  w.completeCircuit(box(3, g.x, g.z), { x: g.x, z: g.z }, [0]); assert.ok(w.guardianDown); assert.equal(w.tally.guardian, REWARD.guardian);
 });
 test('the network KILO rebuilt strikes the guardian as it lands and knocks it open', () => {
   for (const live of [0, 2, 3]) {
