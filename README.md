@@ -6,9 +6,23 @@
 
 ![The title screen of LUMEN FORGE](screenshots/1-title.jpg)
 
-KILO, a small star-forging robot, trails a line of plasma. Close the line into a loop and every machine inside is caught. Loop a dark relay together with machines and it comes back to life. Restore all three relays, tear the armour off ECLIPSE, then circle the star to reignite it before the minute is up.
+KILO, a small star-forging robot, trails a line of plasma. Close the line into a loop and every machine inside is caught. Loop a dark relay together with machines and it comes back to life. Light the relays, tear the armour off ECLIPSE, then circle the star before the minute is up. Lighting the star is the win, and nobody can take it back.
 
-![Six bugs caught in one loop, gold inside it, while four more on red still have to be dodged](screenshots/2-play.jpg)
+![KILO closes a loop through the golden conduit between two anchors: eight machines caught, a mine and a stinger left outside](screenshots/2-play.jpg)
+
+## Who is who
+
+Round machines are prey. Spiked ones hurt. The mark on the floor under each machine says the same thing without words.
+
+| Machine | Role | Floor mark | What to do |
+| --- | --- | --- | --- |
+| Scarab | harmless prey that moves in swarms | mint arrows chasing each other | herd a few together, then loop them |
+| Stinger | the threat | red burst, then a red lane it will dash down | leave the lane; its sting sticks in the floor and it is prey |
+| Sever | cuts your line | violet saw blade as wide as its reach | keep the line away, or loop it |
+| Wisp | prey with a shutter | mint arrows when open, a grey ring when shut | time the loop |
+| Void mine | never touch, never loop | red burst inside a barred ring | go round it: one inside spoils the catch |
+
+A dash that ploughs through a swarm bowls it over, so a dodge can set up the next catch.
 
 ## The network
 
@@ -17,7 +31,7 @@ The forge starts sealed. Each relay you restore folds the armour off its third o
 1. Cross a conduit. A white anchor ties your line to it, and tied line lasts longer than loose line.
 2. Cross gold again. The conduits between the two anchors close the loop for you.
 
-The floor inside turns green and the machines on it stare in alarm when crossing now would catch them, and a dashed white ring shows where to cross. Machines standing on red hurt to touch; caught ones turn to gold. One conduit multiplies the catch by 1.5, two by 2, and every such catch also feeds the nearest dark relay. A crossing that catches nothing earns nothing, and a stronger network draws more machines.
+The side the network will lend is painted gold with arrows running along it, before and after you close. The floor inside turns green and mint brackets close on whatever the loop would catch. With three or more machines inside, one conduit multiplies the catch by 1.5 and two by 2, and every such catch also feeds the nearest dark relay. A conduit that has closed a loop goes dark and refills in three seconds, so the next loop needs another route.
 
 Each relay answers a crossing of its own conduit once every six seconds. None of them catches anything. They set up the loop, and you still have to draw it.
 
@@ -46,10 +60,14 @@ Add `?quality=low` on a modest computer. The game also lowers its own resolution
 
 ## Scoring
 
-- A capture pays `sum of the machines × combo × group bonus × conduit bonus`. The combo climbs to ×8 while captures follow within about five seconds. Each extra machine in one loop adds 12%, up to 60%.
+- A catch pays `sum of the machines × group × conduit × combo`. The group factor is what rewards herding: one machine pays ×1, three pay ×2, five ×3, eight or more ×4.5.
+- The combo climbs to ×8. Only a loop with three or more machines raises it, and it lasts five seconds. A smaller catch keeps it alive.
 - A relay pays 1,500 and mends one integrity segment. All three pay 3,000 more.
-- Breaking ECLIPSE pays 5,000, reigniting the star 10,000. After that every capture scores double. ECLIPSE lands on your network: each live relay tears one of its seven layers off and knocks its core open. A plain loop round the open core takes two layers, a loop closed through the network three. Its strikes short out any rim conduit they hit for a few seconds.
-- Lasting the full minute pays 1,000, and 2,000 more without a single hit, provided a relay was restored.
+- ECLIPSE lands at 41 seconds with six layers, and each live relay tears one off. A loop round its open core takes two layers, or three when it closes through the network. From 50 seconds its core no longer closes. Breaking it pays 5,000.
+- Circling the star then wins the run and pays 10,000. After that nothing can hurt KILO, and every catch pays double until the clock stops.
+- Lasting the minute pays 1,000, and 2,000 more without a single hit, provided a relay was restored.
+
+A run ends one of three ways: **YOU WIN** with the star lit, **TIME UP** when KILO lasted but the star stayed dark, or **LOOPED!** when he ran out of integrity.
 
 ## How it is built
 

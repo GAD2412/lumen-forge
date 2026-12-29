@@ -19,7 +19,7 @@ const part = async (name, options, body) => {
   try { const note = await body(tab); assert.deepEqual([...new Set(tab.problems)], [], 'no console problems'); results.push(`ok    ${name}${note ? `: ${note}` : ''} (${((performance.now() - t) / 1000).toFixed(1)}s)`); } catch (e) { results.push(`FAIL  ${name}: ${e.message}`); process.exitCode = 1; }
   await tab.context.close();
 };
-const state = () => { const g = window.lumenForge, w = g.world; return { screen: g.screen, time: w.time, score: w.score, x: w.kilo.x, z: w.kilo.z, hull: w.kilo.integrity, relays: w.relaysLive, foes: w.foes.length, paused: g.paused, held: g.input.held.length }; };
+const state = () => { const g = window.lumenForge, w = g.world; return { screen: g.screen, time: w.time, score: w.score, x: w.kilo.x, z: w.kilo.z, hull: w.kilo.integrity, relays: w.relaysLive, outcome: w.outcome, foes: w.foes.length, paused: g.paused, held: g.input.held.length }; };
 /** Plays on from here to the end of the run with the autopilot, much faster than real time. */
 const rush = async (skill) => { const { Autopilot, SKILL } = await import('./src/autopilot.js'), g = window.lumenForge, p = new Autopilot(SKILL[skill], 5); g.running = true; while (!g.world.over) { for (let i = 0; i < 2; i += 1) { const d = p.decide(g.world, 1 / 120); g.world.step(1 / 120, d.x, d.z); } g.tell(); } };
 /** Waits by the game's own clock, so a busy computer cannot change what is being tested. */
@@ -46,7 +46,7 @@ await Promise.all([
   part('results, clean restart, record kept over a reload, back to the title', {}, async ({ page, look }) => {
     await page.keyboard.press('Enter'); await look(rush, 'expert'); await ended(page); const end = await look(state);
     await page.keyboard.press('Enter'); assert.equal((await look(state)).screen, 'results', 'a key still held from the fight does not skip the results');
-    const text = await page.locator('.results').innerText(); assert.ok(text.includes(end.score.toLocaleString('en-US')), 'the final score is shown'); for (const goal of ['Last 60 seconds', 'Light all relays', 'Take no hits', 'NEW RECORD', 'GAME OVER']) assert.ok(text.includes(goal), goal);
+    const text = await page.locator('.results').innerText(); assert.ok(text.includes(end.score.toLocaleString('en-US')), 'the final score is shown'); for (const goal of ['Light 3 relays', 'Break ECLIPSE', 'Ignite the star', 'NEW RECORD', { won: 'YOU WIN', survived: 'TIME UP', looped: 'GAME OVER' }[end.outcome]]) assert.ok(text.includes(goal), goal);
     await page.waitForTimeout(600); await page.keyboard.press('Enter'); await page.waitForTimeout(200); const s = await look(state);
     assert.deepEqual([s.screen, s.time, s.score, s.hull, s.relays, s.x], ['play', 0, 0, 3, 0, 0], 'nothing carries over');
     await look(rush, 'novice'); await ended(page); await page.getByRole('button', { name: 'Title' }).click(); assert.equal((await look(state)).screen, 'title');

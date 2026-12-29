@@ -91,6 +91,8 @@ export class ForgeHud {
   }
 
   banner(text, small, color) { this.el.banner.innerHTML = `${text}${small ? `<small>${small}</small>` : ''}`; this.el.banner.style.color = color ?? ''; this.motions.set(this.el.banner, { t: 0, life: 1.7, rise: false }); }
+  /** A catch is the news: whatever was still being said fades at once. */
+  makeWay() { for (const p of this.pops) { const m = this.motions.get(p); if (m) m.t = Math.max(m.t, 0.88); } }
   /** `small` stands under the text; `tag` over it, saying why it paid so much. */
   pop(text, at, color, size = 1, small = '', tag = '') {
     // While a banner is up its band is taken: anything that would land there appears just under it.
