@@ -1,6 +1,6 @@
-// Plasma and impact: the drawn trail, the closing circuit, sparks, shock rings and the guardian's warnings. All pooled.
+// Plasma and impact: the drawn trail, the closing circuit, sparks and shock rings. All pooled.
 import * as T from '../vendor/three.min.js';
-import { ECLIPSE, GATE, TRAIL } from './forge_rules.js';
+import { GATE, TRAIL } from './forge_rules.js';
 import { beamMaterial } from './star_reactor.js';
 
 const TAU = Math.PI * 2;
@@ -246,27 +246,5 @@ export class LightOrbs {
       const c = o.m.material.color; if (t > 0 && Math.random() < 0.7) this.sparks.add(o.m.position.x, o.m.position.y, o.m.position.z, 0, 0.2, 0, c.r * 0.5, c.g * 0.5, c.b * 0.5, 0.35, 0.07, 2);
       if (o.t >= 1) { o.m.visible = false; const land = o.onLand; o.onLand = null; if (land) land(); }
     }
-  }
-}
-
-/** The guardian's warnings on the floor, and the strike that follows them. */
-export class StrikeMarks {
-  constructor(scene) {
-    const lane = new T.PlaneGeometry(1, 18).rotateX(-Math.PI / 2).translate(0, 0, 9), disc = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-    this.uniforms = { uK: { value: 0 }, uHot: { value: 0 }, uTime: { value: 0 } };
-    const laneGlow = additive({ blending: T.NormalBlending, uniforms: this.uniforms, vertexShader: PLAIN, fragmentShader: `uniform float uK; uniform float uHot; uniform float uTime; varying vec2 vUv; void main(){ float d = abs(vUv.x - 0.5) * 2.0, along = 1.0 - vUv.y; float edge = smoothstep(0.78, 0.9, d) * (1.0 - smoothstep(0.96, 1.0, d)); float chev = step(0.5, fract(along * 16.0 - d * 0.55 - uTime * 2.2)); float grow = step(along, uK * 1.25); vec3 warn = vec3(1.0,0.2,0.12) * (edge * 1.5 + chev * 0.42 * (1.0 - d * 0.4) * (0.4 + uK)) * grow; vec3 hot = vec3(1.0,0.34,0.3) * (1.0 - d) * 2.6 + vec3(2.0,1.7,1.5) * smoothstep(0.42, 0.0, d); vec3 c = mix(warn, hot, uHot); float k = max(c.r, max(c.g, c.b)), solid = clamp(k * 1.5, 0.0, 0.92); gl_FragColor = vec4(uHot > 0.0 ? c : vec3(1.35, 0.07, 0.03), solid * (1.0 - smoothstep(0.85, 1.0, along))); }` });
-    const discGlow = additive({ blending: T.NormalBlending, uniforms: this.uniforms, vertexShader: PLAIN, fragmentShader: `uniform float uK; uniform float uHot; uniform float uTime; varying vec2 vUv; void main(){ vec2 p = vUv * 2.0 - 1.0; float r = length(p), a = atan(p.y, p.x); float rim = smoothstep(0.07, 0.0, abs(r - 0.92)), dash = step(0.35, fract(a * 2.5465 + uTime * 0.6)); float fill = smoothstep(uK, uK - 0.06, r) * 0.42; vec3 warn = vec3(1.0,0.26,0.1) * (rim * (0.7 + dash * 1.2) + fill); vec3 hot = vec3(1.4,0.18,0.06) * (1.0 - smoothstep(0.7, 1.0, r)); vec3 c = mix(warn, hot, uHot); gl_FragColor = vec4(vec3(1.35, 0.07, 0.03) * (1.0 + uHot * 0.5), clamp(max(c.r, c.g) * 1.5, 0.0, 0.92) * step(r, 1.0)); }` });
-    this.lanes = Array.from({ length: ECLIPSE.lances }, () => { const m = new T.Mesh(lane, laneGlow); m.scale.x = ECLIPSE.lanceWidth * 1.5; m.position.y = 0.09; scene.add(m); return m; });
-    this.discs = Array.from({ length: ECLIPSE.embers }, () => { const m = new T.Mesh(disc, discGlow); m.scale.setScalar(ECLIPSE.emberRadius); m.position.y = 0.09; scene.add(m); return m; });
-    const fire = beamMaterial(1.7, 0.16, 0.06); this.fire = fire.uniforms.uPower;
-    this.pillars = this.discs.map(() => { const m = new T.Mesh(new T.CylinderGeometry(ECLIPSE.emberRadius * 0.75, ECLIPSE.emberRadius * 0.95, 5, 28, 1, true), fire); m.position.y = 2.5; scene.add(m); return m; });
-    this.show(null, 0);
-  }
-
-  show(g, time) {
-    const on = g && (g.state === 'charge' || g.state === 'strike'), hot = on && g.state === 'strike';
-    this.uniforms.uTime.value = time; this.uniforms.uK.value = on ? (hot ? 1 : g.clock / ECLIPSE.telegraph) : 0; this.uniforms.uHot.value = hot ? 1 - (g.clock / ECLIPSE.strike) * 0.6 : 0; this.fire.value = hot ? 1 - g.clock / ECLIPSE.strike : 0;
-    this.lanes.forEach((m, i) => { const k = on && g.attack === 'lance' ? g.marks[i] : null; m.visible = Boolean(k); if (k) { m.position.x = k.x; m.position.z = k.z; m.rotation.y = k.angle; } });
-    this.discs.forEach((m, i) => { const k = on && g.attack === 'ember' ? g.marks[i] : null; m.visible = Boolean(k); this.pillars[i].visible = Boolean(k) && hot; if (k) { m.position.x = this.pillars[i].position.x = k.x; m.position.z = this.pillars[i].position.z = k.z; } });
   }
 }

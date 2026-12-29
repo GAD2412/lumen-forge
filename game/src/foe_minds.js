@@ -171,7 +171,7 @@ export function lasts(world, bull) {
 
 /** He comes over the rim on the side away from KILO. */
 export function makeBull(world) {
-  const { kilo } = world, a = Math.hypot(kilo.x, kilo.z) > 1 ? Math.atan2(-kilo.z, -kilo.x) : -Math.PI / 3, x = Math.cos(a) * 5.4, z = Math.sin(a) * 5.4;
+  const { kilo } = world, a = Math.hypot(kilo.x, kilo.z) > 1 ? Math.atan2(-kilo.z, -kilo.x) : -Math.PI / 3, x = Math.cos(a) * 4.4, z = Math.sin(a) * 4.4;
   return { kind: 'bull', x, z, vx: 0, vz: 0, radius: BULL.radius, face: Math.atan2(kilo.x - x, kilo.z - z), aim: 0, state: 'arrive', clock: 0, age: 0, ropes: BULL.ropes, run: 0, side: world.random() < 0.5 ? 1 : -1, near: Infinity, hit: false, gate: false };
 }
 

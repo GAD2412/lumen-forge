@@ -1,5 +1,5 @@
-// The arena: a dark deck, kept plain so that whatever moves on it stands out, inside a brass rim whose petals open and
-// light as the golden gates rise. In OVERDRIVE heat runs over the whole floor.
+// The arena: a dark deck engraved with the clockwork of the sky, always dimmer than what moves on it, inside a brass rim
+// whose petals open and light as the golden gates rise. In the last ten seconds heat beats along the rim.
 import * as T from '../vendor/three.min.js';
 import { Kit, ball, box, cone, hoop, hose, joint, pill, plate, turned } from './part_kit.js';
 import { ARENA_RADIUS, GATE } from './forge_rules.js';
@@ -8,21 +8,28 @@ import { GoldenGate } from './golden_gate_model.js';
 const TAU = Math.PI * 2;
 const FLOOR = 9.4; // half the width the floor drawing covers
 
-/** The deck, painted once per map: rings of wide plates with quiet seams, and one brass ring. `ink` holds a map's colours. */
+/** The deck, painted once per map: fired plates in rings, and the clockwork of the sky engraved in dull brass. `ink` holds a map's colours. */
 function engrave(size, ink) {
   const c = document.createElement('canvas'); c.width = c.height = size;
   const g = c.getContext('2d'), u = size / (FLOOR * 2);
   let seed = 77; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   g.fillStyle = ink.stone(0.5, 0); g.fillRect(0, 0, size, size);
-  g.translate(size / 2, size / 2); g.scale(u, u);
-  [[1.4, 3.6, 12], [3.6, 6.1, 18], [6.1, 9.3, 24]].forEach(([r0, r1, n], row) => {
+  g.translate(size / 2, size / 2); g.scale(u, u); g.lineCap = 'round';
+  const ring = (r, w) => { g.strokeStyle = ink.brass; g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); };
+  [[1.4, 2.6, 12], [2.6, 4.5, 18], [4.5, 6.6, 24], [6.6, 7.5, 36], [7.5, 9.3, 48]].forEach(([r0, r1, n], row) => {
     for (let i = 0; i < n; i += 1) {
       const a = (i / n) * TAU + row * 0.13, b = a + TAU / n;
       g.fillStyle = ink.stone(rnd(), row); g.beginPath(); g.arc(0, 0, r1, a, b); g.arc(0, 0, r0, b, a, true); g.closePath(); g.fill();
       g.strokeStyle = ink.seam; g.lineWidth = 0.05; g.stroke();
     }
   });
-  g.strokeStyle = ink.brass; g.lineWidth = 0.05; g.beginPath(); g.arc(0, 0, 1.75, 0, TAU); g.stroke(); g.lineWidth = 0.09; g.beginPath(); g.arc(0, 0, 8.45, 0, TAU); g.stroke();
+  for (let i = 0; i < 700; i += 1) { g.strokeStyle = ink.wear(rnd()); g.lineWidth = 0.012 + rnd() * 0.02; const a = rnd() * TAU, r = 1.5 + rnd() * 7.4, l = 0.1 + rnd() * 0.6, d = rnd() * TAU; g.beginPath(); g.moveTo(Math.cos(a) * r, Math.sin(a) * r); g.lineTo(Math.cos(a) * r + Math.cos(d) * l, Math.sin(a) * r + Math.sin(d) * l); g.stroke(); }
+  g.strokeStyle = g.fillStyle = ink.brass;
+  for (let i = 0; i < 24; i += 1) { const long = i % 2 === 0; g.save(); g.rotate((i / 24) * TAU); g.beginPath(); g.moveTo(1.8, -0.14); g.lineTo(long ? 3.5 : 2.6, 0); g.lineTo(1.8, 0.14); g.closePath(); g.lineWidth = 0.04; if (long) g.stroke(); else g.fill(); g.restore(); } // the star's rays
+  for (let i = 0; i < 3; i += 1) { g.save(); g.rotate((i / 3) * Math.PI + 0.26); g.lineWidth = 0.035; g.beginPath(); g.ellipse(0, 0, 7.05, 4.5, 0, 0, TAU); g.stroke(); for (const s of [1, -1]) { g.beginPath(); g.arc(s * 7.05, 0, 0.13, 0, TAU); g.fill(); } g.restore(); } // three orbits
+  for (let i = 0; i < 24; i += 1) { const p = (i / 24) * TAU; g.save(); g.rotate(p + 0.13); g.translate(8.02, 0); g.lineWidth = 0.03; g.beginPath(); g.arc(0, 0, 0.2, 0, TAU); g.stroke(); g.beginPath(); g.arc(0, 0, 0.2, -Math.PI / 2, Math.PI / 2); g.ellipse(0, 0, 0.2 * Math.abs(Math.cos(p)), 0.2, 0, Math.PI / 2, -Math.PI / 2, Math.cos(p) > 0); g.fill(); g.restore(); } // the moon's phases
+  for (let i = 0; i < 120; i += 1) { g.save(); g.rotate((i / 120) * TAU); g.lineWidth = i % 5 ? 0.025 : 0.05; g.beginPath(); g.moveTo(7.36, 0); g.lineTo(i % 5 ? 7.46 : 7.6, 0); g.stroke(); g.restore(); }
+  ring(1.72, 0.08); ring(4.5, 0.05); ring(7.32, 0.05); ring(7.64, 0.03); ring(8.42, 0.08);
   const t = new T.CanvasTexture(c); t.anisotropy = 8; return t;
 }
 
@@ -31,7 +38,7 @@ const FLOOR_LIGHT = `uniform float uTime; uniform float uGold; uniform float uHe
     float r = length(vP), a = atan(vP.y, vP.x);
     vec3 c = mix(vec3(0.055,0.045,0.27), vec3(0.03,0.12,0.42), smoothstep(3.0, 9.2, r)) * 0.62; // one clear blue, so everything that stands on it stands out
     float ray = 0.5 + 0.5 * sin(a * 9.0 + sin(r * 0.9 - uTime * 1.4) * 0.8), run = pow(0.5 + 0.5 * sin(r * 1.5 - uTime * 7.0), 4.0);
-    c += vec3(0.95,0.16,0.05) * uHeat * 0.55 * run * smoothstep(5.6, 9.0, r); // OVERDRIVE: heat beats along the rim, and the floor of play stays dark
+    c += vec3(0.95,0.16,0.05) * uHeat * 0.55 * run * smoothstep(5.6, 9.0, r); // the last ten seconds: heat beats along the rim, and the floor of play stays dark
     c += vec3(1.0,0.52,0.12) * uGold * (0.1 + 0.3 * run * ray);
     float w = length(vP - uWave.xy) - uWave.z; c += vec3(1.0,0.62,0.2) * exp(-w * w * 1.8) * uWave.w * 0.5;
     gl_FragColor = vec4(c * smoothstep(9.3, 8.7, r), 1.0); }`;
@@ -43,14 +50,14 @@ export class CelestialForge {
     this.root = joint(scene);
     this.buildFloor(m);
     this.buildRim(m);
-    this.spokes = joint(this.root); this.gates = [0, 1, 2].map((i) => new GoldenGate(this.root, this.spokes, m, i));
+    this.gates = [0, 1, 2].map((i) => new GoldenGate(this.root, m, i));
     this.buildWall(m);
   }
 
   buildFloor(m) {
-    const color = engrave(2048, { stone: (v, row) => `hsl(${230 + v * 6} ${54 + v * 6}% ${[12, 10.5, 9][row] + v * 1.6}%)`, seam: '#080c1e', brass: '#6b5a3c' });
+    const color = engrave(2048, { stone: (v, row) => `hsl(${230 + v * 6} ${54 + v * 6}% ${[13, 11.5, 12.5, 9.5, 11][row] + v * 3}%)`, seam: '#060918', brass: '#8a6c3c', wear: (v) => `rgba(150,170,255,${0.05 + v * 0.1})` });
     color.colorSpace = T.SRGBColorSpace;
-    const surface = engrave(1024, { stone: (v) => `rgb(0,${140 + v * 30},${90 + v * 20})`, seam: 'rgb(0,225,40)', brass: 'rgb(0,110,170)' });
+    const surface = engrave(1024, { stone: (v) => `rgb(0,${140 + v * 30},${90 + v * 20})`, seam: 'rgb(0,225,40)', brass: 'rgb(0,95,200)', wear: () => 'rgba(0,60,120,.35)' });
     const flat = new T.RingGeometry(1.5, 9.0, 128, 6).rotateX(-Math.PI / 2), uv = flat.attributes.uv, p = flat.attributes.position;
     for (let i = 0; i < p.count; i += 1) uv.setXY(i, p.getX(i) / (FLOOR * 2) + 0.5, -p.getZ(i) / (FLOOR * 2) + 0.5);
     const floor = new T.Mesh(flat, new T.MeshStandardMaterial({ map: color, roughnessMap: surface, metalnessMap: surface, roughness: 1, metalness: 1, envMapIntensity: 0.5 }));
@@ -125,11 +132,11 @@ export class CelestialForge {
   /** A ring of light that runs over the deck from (x, z). */
   sweep(x, z) { this.floorLight.uWave.value.set(x, z, 0, 1); }
 
-  /** `states`: live, cells and how far each gate has refilled. `turn`: how far the gates have turned. `heat`: 1 in OVERDRIVE. */
-  update(dt, time, states, { turn = 0, heat = 0, ignited = false } = {}) {
+  /** `states`: live, cells and how far each gate has refilled. `heat`: 1 in the last ten seconds. */
+  update(dt, time, states, { heat = 0, ignited = false } = {}) {
     const f = this.floorLight, k = 1 - Math.exp(-dt * 2), w = f.uWave.value;
     f.uTime.value = time; f.uGold.value += ((ignited ? 1 : 0) - f.uGold.value) * k; f.uHeat.value += ((ignited ? 0 : heat) - f.uHeat.value) * k;
-    w.z += dt * 11; w.w = Math.max(0, w.w - dt * 0.75); this.spokes.rotation.y = -turn;
+    w.z += dt * 11; w.w = Math.max(0, w.w - dt * 0.75);
     const lights = this.gates.map((g, i) => g.update(dt, time, states[i]));
     this.gear.rotation.y = this.turned = (this.turned ?? 0) + dt * (ignited ? 0.5 : 0.07 * lights.reduce((a, b) => a + b, 0) + heat * 0.6); this.moveWall(lights, f.uHeat.value, ignited);
   }

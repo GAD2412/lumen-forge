@@ -34,7 +34,7 @@ export class ForgeWorld {
     this.score = 0;
     this.spawnClock = 2;
     this.countdown = 10;
-    this.stats = { captured: 0, largest: 0, bestChain: 1, circuits: 0, golden: 0, gates: 0, ropes: 0, oles: 0, hits: 0, firstCapture: null };
+    this.stats = { captured: 0, largest: 0, bestChain: 1, circuits: 0, golden: 0, gates: 0, ropes: 0, oles: 0, tramples: 0, hits: 0, firstCapture: null };
     this.tally = { captures: 0, gates: 0, rope: 0, tame: 0, survive: 0, flawless: 0 };
     this.addHerd(0, 5, 3, SPAWN.warp, SPAWN.doze);
     this.pushTrailPoint(this.kilo.x, this.kilo.z);
@@ -302,7 +302,7 @@ export class ForgeWorld {
   /** Light from a catch runs to a dock; what one does not need goes on to the next. */
   feed(dock, cells) {
     dock.cells += cells;
-    if (dock.cells < GATE.cells) { this.emit('charge_gate', { index: dock.index, x: dock.x, z: dock.z, cells: dock.cells }); return; }
+    if (dock.cells < GATE.cells) { this.emit('feed', { index: dock.index, x: dock.x, z: dock.z, cells: dock.cells }); return; }
     const more = dock.cells - GATE.cells; dock.cells = GATE.cells;
     this.raise(dock);
     const next = more > 0 ? this.nearestDormant(dock) : null;
@@ -351,7 +351,7 @@ export class ForgeWorld {
 
   /** On his back KILO needs no line: he catches every bug he runs into. */
   trample(foe) {
-    foe.gone = true; const points = this.scoreCapture([foe]); this.chainClock = CHAIN.window;
+    foe.gone = true; this.stats.tramples += 1; const points = this.scoreCapture([foe]); this.chainClock = CHAIN.window;
     this.emit('trample', { id: foe.id, x: foe.x, z: foe.z, points });
   }
 

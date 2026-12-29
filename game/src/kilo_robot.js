@@ -225,6 +225,7 @@ export class KiloRobot {
       g.save(); g.translate(x, y); g.shadowColor = '#28d8ff'; g.shadowBlur = 26; g.fillStyle = g.strokeStyle = tint;
       if (mood === 'happy') { g.lineWidth = 27; g.beginPath(); g.arc(0, 26, 47, Math.PI * 1.13, Math.PI * 1.87); g.stroke(); }
       else if (mood === 'hurt') { g.lineWidth = 24; g.beginPath(); g.moveTo(-side * -34, -34); g.lineTo(-side * 26, 0); g.lineTo(side * 34, 34); g.stroke(); }
+      else if (mood === 'dizzy') { g.lineWidth = 13; g.beginPath(); for (let a = 0; a < 15.5; a += 0.15) g.lineTo(Math.cos(a) * a * 4.3 * side, Math.sin(a) * a * 4.3); g.stroke(); }
       else {
         const [rw, rh, tilt] = { focus: [36, 54, 0.1], fierce: [40, 46, 0.24], glee: [46, 60, 0.12], wow: [47, 62, 0], scream: [58, 72, 0], tired: [42, 30, 0.3] }[mood];
         const open = Math.max(0.09, 1 - shut);
@@ -245,7 +246,7 @@ export class KiloRobot {
     else if (mood === 'happy') { g.moveTo(W / 2 - 34, my - 6); g.quadraticCurveTo(W / 2, my + 48, W / 2 + 34, my - 6); g.closePath(); g.fill(); }
     else if (mood === 'scream') { g.moveTo(W / 2 - 46, my - 6); g.quadraticCurveTo(W / 2, my - 26, W / 2 + 46, my - 6); g.quadraticCurveTo(W / 2 + 52, my + 66, W / 2, my + 66); g.quadraticCurveTo(W / 2 - 52, my + 66, W / 2 - 46, my - 6); g.closePath(); g.fill(); }
     else if (mood === 'wow') { g.ellipse(W / 2, my + 6, 15, 19, 0, 0, TAU); g.stroke(); }
-    else if (mood === 'hurt') { for (let i = 0; i <= 6; i += 1) g.lineTo(W / 2 - 36 + i * 12, my + (i % 2 ? 9 : -5)); g.stroke(); }
+    else if (mood === 'hurt' || mood === 'dizzy') { for (let i = 0; i <= 6; i += 1) g.lineTo(W / 2 - 36 + i * 12, my + (i % 2 ? 9 : -5)); g.stroke(); }
     else if (mood === 'tired') { g.moveTo(W / 2 - 24, my + 10); g.quadraticCurveTo(W / 2, my - 8, W / 2 + 24, my + 10); g.stroke(); }
     else { g.moveTo(W / 2 - 26, my); g.quadraticCurveTo(W / 2 + 6, my + 22, W / 2 + 30, my - 8); g.stroke(); }
     g.shadowBlur = 0;
@@ -300,8 +301,8 @@ export class KiloRobot {
     this.setPower(power);
   }
 
-  /** Title: a rodeo. Astride a bucking bug, one fist on the line, the other hand in the air. */
-  poseRide(dt) {
+  /** A rodeo: astride the bull, one fist on the line, the other hand in the air. */
+  poseRide(dt, mood = 'happy') {
     this.breathe(dt);
     const w = Math.sin(this.time * 5.2), slow = Math.sin(this.time * 2.6);
     this.body.position.y = 0; this.body.rotation.set(-0.16 + w * 0.04, 0, 0.2 + slow * 0.04);
@@ -309,31 +310,26 @@ export class KiloRobot {
     this.legs.forEach((l) => { l.hip.rotation.set(-1.0, 0, l.side * 0.95 + w * 0.04); l.foot.rotation.set(0.25, 0, 0); });
     this.arm(0, 1.0 + w * 0.05, 0.05, 0.6, 0.95); this.arm(1, 0.1 + w * 0.08, 2.3 + slow * 0.12, 0.45, 0.15);
     this.reel.rotation.x -= dt * 9;
-    this.setMood('scream'); this.setPower(1.15 + slow * 0.12);
+    this.setMood(mood); this.setPower(1.15 + slow * 0.12);
   }
 
-  /** Results, won: a small star held high. */
-  poseVictory(dt) {
+  /** Title: running for his life toward us, and still swinging the line. */
+  poseFlee(dt) {
     this.breathe(dt);
-    const hop = Math.abs(Math.sin(this.time * 2.6));
-    this.body.position.y = hop * 0.12; this.body.rotation.set(-0.06, 0, Math.sin(this.time * 2.6) * 0.05);
-    this.torso.rotation.set(-0.1, 0, 0); this.head.rotation.set(-0.16, 0, Math.sin(this.time * 2.6) * 0.07);
-    this.legs.forEach((l, i) => { l.hip.rotation.set(-hop * 0.2 + (i ? 0.08 : -0.08), 0, l.side * 0.12); l.foot.rotation.set(hop * 0.2, 0, 0); });
-    this.arm(0, 0.35, 1.25, 1.75, 0.95); this.arm(1, 0.5, 2.05, 0.25, 0.1);
-    this.reel.rotation.x -= dt * 7;
-    this.setMood('happy'); this.setPower(1.6);
+    const s = Math.sin(this.time * 9), c = Math.cos(this.time * 9), w = Math.sin(this.time * 6);
+    this.body.position.y = Math.abs(c) * 0.12; this.body.rotation.set(0.2, 0, 0.1 + s * 0.04); this.torso.rotation.set(0, s * 0.12, 0); this.head.rotation.set(-0.2, 0.16 + w * 0.04, 0.1);
+    this.legs.forEach((l, i) => { const k = i ? -s : s, lift = i ? -c : c; l.hip.rotation.set(-k * 0.85, 0, l.side * 0.1); l.foot.rotation.set(Math.max(0, lift) * 0.6, 0, 0); });
+    this.arm(0, 0.35 + w * 0.12, 2.0 + w * 0.1, 0.35, 0.95); this.arm(1, 0.6 - s * 0.5, 1.15, 0.9, 0.05);
+    this.reel.rotation.x -= dt * 14; this.setMood('scream'); this.setPower(1.4);
   }
 
-  /** Results, lost: sat down, arms pinned by its own line, tugging at it. */
-  poseTied(dt) {
+  /** Results, lost: hung up by the seat, arms and legs dangling, seeing stars. */
+  poseHung(dt) {
     this.breathe(dt);
-    const t = this.time, tug = Math.max(0, Math.sin(t * 2.2)) ** 3, w = Math.sin(t * 17) * tug;
-    this.body.position.y = -0.3; this.body.rotation.set(0.02, w * 0.05, 0.05 + w * 0.05);
-    this.torso.rotation.set(0.06, 0, w * 0.04); this.head.rotation.set(-0.06 - tug * 0.06, -0.1 + Math.sin(t * 1.1) * 0.12, 0.1 + w * 0.06);
-    this.legs[0].hip.rotation.set(-1.25 - tug * 0.12, 0, 0.3); this.legs[0].foot.rotation.set(-0.2, 0, 0);
-    this.legs[1].hip.rotation.set(-1.2 + tug * 0.12, 0, -0.34); this.legs[1].foot.rotation.set(-0.2, 0, 0);
-    this.arm(0, 0.1, 0.1, 0.35, 0.2); this.arm(1, 0.1, 0.1, 0.35, 0.2);
-    this.setMood('hurt'); this.setPower(0.75);
+    const w = Math.sin(this.time * 2.1), v = Math.sin(this.time * 4.2);
+    this.body.position.y = 0; this.body.rotation.set(0.5, 0, w * 0.14); this.torso.rotation.set(0.1, 0, 0); this.head.rotation.set(-0.42, 0, 0.2 + w * 0.1);
+    this.legs.forEach((l, i) => { l.hip.rotation.set(-0.35 + v * 0.12 * (i ? 1 : -1), 0, l.side * 0.3); l.foot.rotation.set(0.5, 0, 0); });
+    this.arm(0, 0.9 + v * 0.08, 0.5, 0.3, 0.1); this.arm(1, 0.9 - v * 0.08, 0.5, 0.3, 0.1); this.setMood('dizzy'); this.setPower(0.6);
   }
 
   resetPose() { this.head.rotation.order = 'XYZ'; this.body.rotation.set(0, 0, 0); this.legs.forEach((l) => { l.hip.rotation.set(0, 0, 0); l.foot.rotation.set(0, 0, 0); }); this.gesture = this.recoil = this.pulse = 0; this.pose.yaw = Math.PI; }

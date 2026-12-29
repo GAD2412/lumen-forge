@@ -1,5 +1,5 @@
-// Everything written on the screen: title, score, clock, combo, guardian bar, hints and the results.
-import { CHAIN, ECLIPSE, PHASES, PLAYER, RANKS, RUN_SECONDS } from './forge_rules.js';
+// Everything written on the screen: title, score, clock, combo, hearts, ropes, hints and the results.
+import { BULL, CHAIN, PLAYER, RANKS, RUN_SECONDS } from './forge_rules.js';
 
 const ARROW = (turn) => `<i><svg viewBox="0 0 20 20" style="rotate:${turn}deg"><path d="M10 3l8 12H2z"/></svg></i>`;
 const number = (n) => Math.round(n).toLocaleString('en-US');
@@ -11,14 +11,13 @@ export class ForgeHud {
       <section class="play" hidden>
         <div class="strip"><i></i></div>
         <div class="score"><b>0</b><div class="chain"><b>×1</b><div><span>COMBO</span><i></i></div></div></div>
-        <div class="clock"><span class="label"></span><b>60</b></div>
-        <div class="state"><div class="hull" role="img"></div></div>
+        <div class="clock"><b>60</b></div>
+        <div class="state"><div class="hull" role="img"></div><div class="ropes" role="img" hidden></div></div>
         <div class="banner"></div>
-        <div class="boss" hidden><span class="label">ECLIPSE</span><div></div></div>
         <div class="hint panel" hidden></div>
       </section>
       <section class="title" hidden>
-        <p class="name">LUMEN FORGE</p><p class="pitch"><b>Loop the bugs.</b><b>Dodge the danger.</b><b>Power the star.</b></p>
+        <p class="name">LUMEN FORGE</p><p class="pitch"><b>Bait the bull.</b><b>Dodge the charge.</b><b>Loop the bugs.</b></p>
         <div class="actions"><button class="start" data-act="start">START</button><div class="keys" role="img" aria-label="Move with the arrow keys">${ARROW(0)}${ARROW(-90)}${ARROW(180)}${ARROW(90)}</div></div>
       </section>
       <section class="results" hidden></section>
@@ -27,8 +26,8 @@ export class ForgeHud {
       <div class="live" aria-live="polite"></div>`;
     const $ = (s) => root.querySelector(s); this.root = root; this.$ = $;
     root.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) { b.blur(); act(b.dataset.act); } });
-    this.el = { play: $('.play'), title: $('.title'), results: $('.results'), pause: $('.pause'), score: $('.score>b'), chain: $('.chain'), chainN: $('.chain b'), chainBar: $('.chain i'), clock: $('.clock'), time: $('.clock b'), phase: $('.clock .label'), strip: $('.strip i'), hull: $('.hull'), boss: $('.boss'), bossBar: $('.boss div'), hint: $('.hint'), banner: $('.banner'), hurt: $('.hurt'), live: $('.live'), best: $('.best'), sound: $('.sound'), corner: $('.corner') };
-    this.el.hull.innerHTML = '<svg viewBox="0 0 24 22"><path d="M12 21L2.6 11.6A5.9 5.9 0 0 1 12 4.7a5.9 5.9 0 0 1 9.4 6.9z"/></svg>'.repeat(PLAYER.integrity); this.el.bossBar.innerHTML = '<i></i>'.repeat(ECLIPSE.health);
+    this.el = { play: $('.play'), title: $('.title'), results: $('.results'), pause: $('.pause'), score: $('.score>b'), chain: $('.chain'), chainN: $('.chain b'), chainBar: $('.chain i'), clock: $('.clock'), time: $('.clock b'), strip: $('.strip i'), hull: $('.hull'), ropes: $('.ropes'), hint: $('.hint'), banner: $('.banner'), hurt: $('.hurt'), live: $('.live'), best: $('.best'), sound: $('.sound'), corner: $('.corner') };
+    this.el.hull.innerHTML = '<svg viewBox="0 0 24 22"><path d="M12 21L2.6 11.6A5.9 5.9 0 0 1 12 4.7a5.9 5.9 0 0 1 9.4 6.9z"/></svg>'.repeat(PLAYER.integrity); this.el.ropes.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="7.5"/><path d="M12 17.5l-3 5"/></svg>'.repeat(BULL.ropes);
     this.pops = Array.from({ length: 12 }, () => { const p = document.createElement('div'); p.className = 'pop'; this.el.play.append(p); return p; }); this.nextPop = 0; this.motions = new Map();
     this.seen = {};
   }
@@ -51,23 +50,14 @@ export class ForgeHud {
     this.shownScore += (world.score - this.shownScore) * (1 - Math.exp(-dt * 14)); if (Math.abs(world.score - this.shownScore) < 1) this.shownScore = world.score;
     this.once('score', number(this.shownScore), (v) => { el.score.textContent = v; });
     this.once('time', Math.ceil(left), (v) => { el.time.textContent = v; el.clock.classList.toggle('last', v <= 10); });
-    this.once('phase', world.phase, (v) => { el.phase.textContent = `LEVEL ${v + 1}/${PHASES.length}`; });
     el.strip.style.transform = `scaleX(${(left / RUN_SECONDS).toFixed(4)})`;
     this.once('chain', world.chain, (v) => { el.chain.classList.toggle('on', v > 1); el.chain.classList.toggle('hot', v >= 5); if (v > 1) el.chainN.textContent = `×${v}`; });
     if (world.chain > 1) el.chainBar.style.setProperty('--left', Math.max(0, world.chainClock / CHAIN.window).toFixed(3));
     this.once('hull', world.kilo.integrity, (v) => { [...el.hull.children].forEach((c, i) => c.classList.toggle('gone', i >= v)); el.hull.classList.toggle('low', v === 1); el.hull.setAttribute('aria-label', `Integrity ${v} of ${PLAYER.integrity}`); });
-    this.once('boss', world.guardian ? world.guardian.health : -1, (v) => { el.boss.hidden = v < 0; [...el.bossBar.children].forEach((c, i) => c.classList.toggle('gone', i >= v)); });
+    this.once('ropes', world.bull ? BULL.ropes - world.bull.ropes : world.tamed ? BULL.ropes : -1, (v) => { el.ropes.hidden = v < 0; [...el.ropes.children].forEach((c, i) => c.classList.toggle('on', i < v)); el.ropes.setAttribute('aria-label', `Bull roped ${Math.max(0, v)} of ${BULL.ropes}`); });
     this.once('hint', hint, (v) => { el.hint.hidden = !v; if (v) el.hint.innerHTML = v; });
     this.animate(dt);
     const hurt = Number(el.hurt.style.opacity) || 0; if (hurt > 0) el.hurt.style.opacity = Math.max(0, hurt - dt * 1.6).toFixed(3);
-  }
-
-  /** What KILO flies under goes faint: the player never loses sight of him. `p` is where his head is on the screen. */
-  clearOf(p) {
-    const x = p.x / innerWidth, y = p.y / innerHeight;
-    this.once('overClock', y < 0.2 && Math.abs(x - 0.5) < 0.14, (v) => this.el.clock.classList.toggle('faint', v));
-    this.once('overState', y < 0.33 && x > 0.7, (v) => this.$('.state').classList.toggle('faint', v));
-    this.once('overScore', y < 0.3 && x < 0.25, (v) => this.$('.play .score').classList.toggle('faint', v));
   }
 
   hurt() { this.el.hurt.style.opacity = 1; }
@@ -92,15 +82,15 @@ export class ForgeHud {
      p.style.top = `${y}px`; this.motions.set(p, { t: 0, life: 1.1, rise: true }); }
 
   results(r, best, isRecord) {
-    const won = r.outcome === 'won', held = r.outcome === 'survived', h1 = won ? 'STAR LIT!' : held ? 'STILL DARK' : 'LOOPED!';
-    const left = Math.ceil(RUN_SECONDS - r.time), why = won ? 'ECLIPSE is broken. The star burns!' : held ? `The star never lit. ${r.guardianDown ? 'One loop round it wins.' : r.gates === 3 ? 'Loop ECLIPSE when its core opens.' : 'Raise all three gates.'}` : `Roped with ${left} second${left === 1 ? '' : 's'} to go!`;
-    const facts = [[r.captured, 'Bugs'], [r.largest, 'Best loop'], [`×${r.bestChain}`, 'Combo']];
+    const won = r.outcome === 'won', held = r.outcome === 'survived', h1 = won ? 'TAMED!' : held ? 'SO CLOSE!' : 'HOOKED!';
+    const left = Math.ceil(RUN_SECONDS - r.time), more = BULL.ropes - r.ropes, why = won ? 'You rode BULL BUG home!' : held ? `${more} more rope${more === 1 ? '' : 's'} and he was yours.` : `BULL BUG got you with ${left} second${left === 1 ? '' : 's'} to go!`;
+    const facts = [[r.captured, 'Bugs'], [r.oles, 'Olés'], [`×${r.bestChain}`, 'Combo']];
     const at = RANKS.findIndex(([, from]) => r.score >= from), rank = RANKS[at], next = RANKS[at - 1];
     this.el.results.className = `results ${r.outcome}`;
     this.el.results.innerHTML = `<small class="kicker">${won ? 'YOU WIN' : held ? 'TIME UP' : 'GAME OVER'}</small><h1>${h1}</h1><p>${why}</p>
       <div class="total"><span class="rank">RANK<b>${rank[0]}</b></span><b>${number(r.score)}</b>${isRecord ? '<span class="new">NEW RECORD</span>' : `<span>Best<br>${number(best)}</span>`}</div>${next ? `<p class="next"><b>${number(next[1] - r.score)}</b> more for rank <b>${next[0]}</b></p>` : ''}
       <div class="facts">${facts.map(([v, k]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>
-      <div class="actions"><button class="start" data-act="start">PLAY AGAIN</button><button class="quiet" data-act="title">Title</button></div>`;
+      <div class="actions"><button class="start" data-act="start">PLAY AGAIN</button></div>`;
     this.say(`${h1}. Score ${number(r.score)}.`);
   }
 }

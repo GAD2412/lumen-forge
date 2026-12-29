@@ -46,7 +46,7 @@ export class ForgeSound {
 
   // ---- the score ---------------------------------------------------------------------------------------------
 
-  /** Phase -1 is the title and results bed; 0 to 4 add bass, arpeggio, drums, lead and the guardian's low brass. */
+  /** Phase -1 is the title and results bed; 0 to 4 add bass, arpeggio, drums, lead and the bull's low brass. */
   play(phase) {
     this.phase = phase; if (!this.ctx || this.timer) return;
     this.beat = 0; this.nextAt = this.ctx.currentTime + 0.08; this.timer = setInterval(() => this.schedule(), 30);
@@ -88,19 +88,19 @@ export class ForgeSound {
       case 'late': case 'anchorLost': T3(520, 0, { len: 0.22, to: 260, type: 'triangle', gain: 0.07 }); break;
       case 'feed': T3(NOTE(62 + a * 5), 0, { len: 0.22, type: 'triangle', gain: 0.18, wet: true }); break;
       case 'relay': this.tone(t, 70, 0.9, { type: 'sawtooth', gain: 0.2, to: 280, cut: 900 }); this.noise(t, 0.7, { gain: 0.14, from: 500, to: 5000 }); chime([62, 69, 74, 78, 81, 86], 0.075, { type: 'triangle', gain: 0.2, len: 0.75, wet: true }); break;
-      case 'warn': chime([76, 76], 0.1, { type: 'square', gain: 0.055, len: 0.07 }); break;
-      case 'dash': this.noise(t, 0.3, { gain: 0.16, from: 900, to: 3800, q: 1.6 }); break;
       case 'bump': T3(210, 0, { len: 0.1, to: 120, type: 'sine', gain: 0.22 }); T3(620, 0.02, { len: 0.07, to: 760, type: 'triangle', gain: 0.06 }); break; // a hollow knock and a squeak
       case 'bowled': chime([84, 79, 88], 0.035, { type: 'square', gain: 0.045, len: 0.07 }); T3(300, 0, { len: 0.12, to: 140, type: 'sine', gain: 0.2 }); break;
-      case 'deflect': T3(1500, 0, { len: 0.3, to: 700, type: 'triangle', gain: 0.14, wet: true }); break;
-      case 'strike': this.tone(t, 120, 0.5, { type: 'sine', gain: 0.6, to: 30 }); this.noise(t, 0.45, { gain: 0.35, from: 3600, to: 160, type: 'lowpass' }); break;
       case 'hurt': this.tone(t, 260, 0.4, { type: 'sawtooth', gain: 0.24, to: 55, cut: 1800 }); this.noise(t, 0.3, { gain: 0.32, from: 2600, to: 240, type: 'lowpass' }); break;
-      case 'guardian': this.tone(t, 48, 2, { type: 'sawtooth', gain: 0.4, to: 32, attack: 0.25, cut: 500 }); chime([50, 51, 50], 0.42, { type: 'sawtooth', gain: 0.15, len: 0.42, cut: 1200 }); break;
-      case 'charge': this.tone(t, 90, 1.1, { type: 'sawtooth', gain: 0.15, to: 520, attack: 0.3, cut: 1600 }); break;
-      case 'exposed': chime([69, 74], 0.09, { type: 'square', gain: 0.07, len: 0.2, wet: true }); break;
-      case 'guardianHit': this.tone(t, 200, 0.45, { type: 'square', gain: 0.24, to: 40, cut: 1500 }); this.noise(t, 0.4, { gain: 0.3, from: 5200, to: 400 }); break;
-      case 'guardianDown': this.tone(t, 160, 1.7, { type: 'sawtooth', gain: 0.36, to: 24, cut: 1400 }); this.noise(t, 1.5, { gain: 0.36, from: 7000, to: 90, type: 'lowpass' }); chime([62, 66, 69, 74, 78], 0.11, { gain: 0.18, len: 1, wet: true }); break;
-      case 'ignite': this.noise(t, 2, { gain: 0.36, from: 240, to: 9000, q: 0.5 }); this.tone(t, 55, 2, { type: 'sawtooth', gain: 0.32, to: 220, attack: 0.1, cut: 2600 }); chime([62, 66, 69, 74, 78, 81, 86, 90], 0.09, { gain: 0.22, len: 1.4, wet: true }); break;
+      // The bull: a bellow, two stamps of the hoof, a clang when his line is set, the gallop, the wall.
+      case 'bull': this.tone(t, 130, 1.3, { type: 'sawtooth', gain: 0.4, to: 58, attack: 0.12, cut: 900 }); this.tone(t, 137, 1.3, { type: 'square', gain: 0.14, to: 60, attack: 0.12, cut: 700 }); this.noise(t + 0.62, 0.4, { gain: 0.4, from: 700, to: 90, type: 'lowpass' }); break;
+      case 'warn': for (const d of [0, 0.22, 0.44]) { this.noise(t + d, 0.12, { gain: 0.24, from: 900, to: 200, type: 'lowpass' }); T3(95, d, { len: 0.12, type: 'sine', gain: 0.3, to: 50 }); } this.tone(t, 90, 0.8, { type: 'sawtooth', gain: 0.12, to: 190, attack: 0.3, cut: 900 }); break;
+      case 'lock': chime([86, 86], 0.09, { type: 'square', gain: 0.1, len: 0.08 }); break;
+      case 'charge': this.tone(t, 170, 0.7, { type: 'sawtooth', gain: 0.24, to: 70, cut: 1200 }); for (let i = 0; i < 6; i += 1) this.noise(t + i * 0.09, 0.07, { gain: 0.26, from: 500, to: 120, type: 'lowpass' }); break;
+      case 'panic': chime([88, 93, 86, 91, 95], 0.045, { type: 'square', gain: 0.035, len: 0.07 }); break;
+      case 'ole': chime([62, 69, 74, 78, 81], 0.05, { type: 'sawtooth', gain: 0.12, len: 0.42, wet: true, cut: 3600 }); this.noise(t + 0.05, 0.9, { gain: 0.16, from: 900, to: 1900, q: 0.5 }); break; // brass, and the crowd
+      case 'crash': this.tone(t, 150, 0.6, { type: 'sine', gain: 0.6, to: 30 }); this.noise(t, 0.5, { gain: 0.4, from: 4200, to: 160, type: 'lowpass' }); chime([93, 89, 91, 86], 0.13, { type: 'triangle', gain: 0.08, len: 0.2, wet: true }); break;
+      case 'roped': this.noise(t, 0.2, { gain: 0.3, from: 1200, to: 8000 }); chime([57, 62, 69, 74, 81], 0.05, { type: 'square', gain: 0.12, len: 0.4, wet: true, cut: 3000 }); this.tone(t, 180, 0.4, { type: 'square', gain: 0.2, to: 60, cut: 1300 }); break;
+      case 'tamed': this.noise(t, 2, { gain: 0.3, from: 240, to: 9000, q: 0.5 }); this.tone(t, 55, 2, { type: 'sawtooth', gain: 0.32, to: 220, attack: 0.1, cut: 2600 }); chime([62, 66, 69, 74, 78, 81, 86, 90], 0.09, { gain: 0.22, len: 1.4, wet: true }); break;
       case 'tick': T3(a <= 3 ? 1320 : 990, 0, { len: 0.09, type: 'square', gain: a <= 3 ? 0.1 : 0.06 }); break;
       case 'start': chime([57, 62, 69, 74], 0.07, { type: 'triangle', gain: 0.18, len: 0.4, wet: true }); this.noise(t, 0.5, { gain: 0.12, from: 400, to: 6000 }); break;
       case 'lost': chime([69, 65, 62, 57, 50], 0.17, { type: 'triangle', gain: 0.2, len: 0.6, wet: true }); this.tone(t, 110, 1.6, { type: 'sawtooth', gain: 0.2, to: 28, cut: 700 }); break;

@@ -1,16 +1,16 @@
 // Turns the rules into a picture: follows the world each frame and answers every event with light, motion and camera.
 import * as T from '../vendor/three.min.js';
 import { PALETTE, makeMaterials } from './material_shop.js';
-import { GATE } from './forge_rules.js';
+import { BULL, GATE } from './forge_rules.js';
 import { CelestialForge } from './celestial_forge.js';
 import { StarReactor } from './star_reactor.js';
 import { DeepSpace } from './deep_space.js';
 import { KiloRobot } from './kilo_robot.js';
 import { FoeCast } from './foe_models.js';
-import { EclipseModel } from './eclipse_guardian.js';
-import { AnchorMarks, CircuitFlash, GoldEdge, LightOrbs, PlasmaTrail, ShockRings, SparkPool, StrikeMarks } from './plasma_effects.js';
+import { BullModel } from './bull_bug.js';
+import { AnchorMarks, CircuitFlash, GoldEdge, LightOrbs, PlasmaTrail, ShockRings, SparkPool } from './plasma_effects.js';
 
-const KILO_SIZE = 1.9;
+const KILO_SIZE = 1.2, RIDE_HEIGHT = 1.75;
 const PREVIEW_EVERY = 1 / 20; // seconds between looks at what closing now would catch
 const CYAN = new T.Color(0.25, 1.3, 1.6), GOLD = new T.Color(1.7, 0.95, 0.3), MINT = new T.Color(0.45, 1.6, 1.0), PINK = new T.Color(1.7, 0.3, 0.75), RED = new T.Color(1.9, 0.35, 0.2), WHITE = new T.Color(1.5, 1.6, 1.7);
 
@@ -27,11 +27,11 @@ export class ForgeView {
     // KILO's own mark on the floor. It is drawn over everything, so he is never lost behind a machine.
     this.halo = new T.Mesh(new T.RingGeometry(0.88, 1.06, 48).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: new T.Color(0.5, 1.7, 1.9), transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending })); this.halo.position.y = 0.06; this.halo.renderOrder = 6; this.arena.add(this.halo);
     this.cast = new FoeCast(this.arena, this.mats);
-    this.eclipse = new EclipseModel(this.mats); this.eclipse.root.visible = false; this.arena.add(this.eclipse.root);
+    this.bull = new BullModel(this.mats); this.arena.add(this.bull.root); this.puff = 0;
     this.trail = new PlasmaTrail(this.arena); this.sparks = new SparkPool(this.arena); this.rings = new ShockRings(this.arena); this.flash = new CircuitFlash(this.arena);
-    this.orbs = new LightOrbs(this.arena, this.sparks); this.marks = new StrikeMarks(this.arena); this.edge = new GoldEdge(this.arena); this.ties = new AnchorMarks(this.arena);
+    this.orbs = new LightOrbs(this.arena, this.sparks); this.edge = new GoldEdge(this.arena); this.ties = new AnchorMarks(this.arena);
     this.time = 0; this.turn = 0; this.spool = new T.Vector3(); this.point = new T.Vector3();
-    this.eye = new T.Vector3(); this.look = new T.Vector3(); this.push = 0; this.lens = { pitch: 0.8, distance: 30, z: -0.75, follow: 0.26 };
+    this.eye = new T.Vector3(); this.look = new T.Vector3(); this.push = 0; this.lens = { pitch: 0.72, distance: 27.5, z: -0.6, follow: 0.62, mind: 0.3 }; this.free = [3.4, -0.7, 2.7]; // how far KILO may be from the middle of the picture: to a side, up, down
     this.preview = null; this.previewIn = 0; this.ends = []; this.endsLeft = 0; // the anchors of the circuit that has just closed
     this.shown = [0, 1, 2].map(() => ({ live: false, cells: 0, full: 1 })); // what the gates look like: they fill when the light arrives
   }
@@ -50,15 +50,16 @@ export class ForgeView {
   }
 
   reset() {
-    this.cast.clear(); this.orbs.clear(); this.eclipse.root.visible = false; this.marks.show(null, 0); this.kilo.resetPose(); this.stage.shake = 0; this.push = 0;
-    this.eclipse.mend(); this.shown.forEach((r) => { r.live = false; r.cells = 0; r.full = 1; }); this.forge.snap(this.shown); this.reactor.snap(); this.ties.show(null, null, 0); this.edge.show(null, 0); this.preview = null; this.ends = []; this.endsLeft = 0;
+    this.cast.clear(); this.orbs.clear(); this.bull.root.visible = false; this.kilo.resetPose(); this.stage.shake = 0; this.push = 0;
+    this.shown.forEach((r) => { r.live = false; r.cells = 0; r.full = 1; }); this.forge.snap(this.shown); this.reactor.snap(); this.ties.show(null, null, 0); this.edge.show(null, 0); this.preview = null; this.ends = []; this.endsLeft = 0;
   }
 
-  /** The three-quarter view. It goes part of the way with KILO, so he is large and what he runs toward stays in the picture. */
-  gameCamera(dt, kilo = { x: 0, z: 0 }) {
-    const aspect = this.stage.camera.aspect, fit = Math.max(1, 1.52 / aspect), k = 1 - Math.exp(-dt * 3), { pitch, distance, z, follow } = this.lens, dist = (distance - this.push * 2.6) * fit;
+  /** The three-quarter view. It goes most of the way with KILO, so he is large and never under the numbers, and leans a little toward the bull. */
+  gameCamera(dt, kilo = { x: 0, z: 0 }, bull = null, riding = false) {
+    const aspect = this.stage.camera.aspect, fit = Math.max(1, 1.52 / aspect), k = 1 - Math.exp(-dt * 3), { pitch, distance, z, follow, mind } = this.lens, bx = bull ? (bull.x - kilo.x) * mind : 0, bz = bull ? (bull.z - kilo.z) * mind : 0, dist = (distance - this.push * 2.6) * fit;
     this.push = Math.max(0, this.push - dt * 1.5);
-    this.look.x += (kilo.x * follow - this.look.x) * k; this.look.z += (z + kilo.z * follow - this.look.z) * k; this.look.y = 0;
+    this.look.x += (kilo.x * follow + bx - this.look.x) * k; this.look.z += (z + kilo.z * follow + bz - this.look.z) * k; this.look.y = 0;
+    const stay = (v, at, lo, hi) => Math.max(at - hi, Math.min(at - lo, v)), [side, up, down] = this.free; this.look.x = stay(this.look.x, kilo.x, -side, side); this.look.z = stay(this.look.z, kilo.z, riding ? 1.9 : -up, down); // the numbers never cover him
     this.eye.set(this.look.x, Math.sin(pitch) * dist, this.look.z + Math.cos(pitch) * dist);
     this.stage.frame(this.eye, this.look, dt);
   }
@@ -77,27 +78,23 @@ export class ForgeView {
         this.orbs.send(mid, to, 0.36 + i * 0.07, 0xffb43c, () => { sparks.burst(to.x, 1, to.z, 10, 4, GOLD, { life: 0.5 }); if (dock && i === n - 1) this.fillGates(world); });
       });
       sparks.burst(mid.x, 0.4, mid.z, 14 + n * 6 + e.chain * 3, 9, MINT, { life: 0.8, size: 0.09 });
-    } else if (e.type === 'guardian') { stage.shake = 1; }
-    else if (e.type === 'guardianHit') {
-      if (e.by === 'network') world.gatesUp.forEach((i) => { this.forge.surge(i); this.bolt(world.docks[i], e); });
-      stage.shake = Math.max(stage.shake, 0.8); this.push = 0.7; rings.fire(e.x, e.z, 4.2, e.by === 'loop' ? PALETTE.magenta : 0xffc24d, 0.6, 1); sparks.burst(e.x, 1.8, e.z, 40 + e.amount * 20, 11, PINK, { size: 0.1, life: 0.9 }); sparks.burst(e.x, 2.2, e.z, 24, 7, new T.Color(0.5, 0.45, 0.65), { size: 0.17, life: 1.2, up: 1.4 }); if (e.by === 'loop') this.kilo.cheer(); }
-    else if (e.type === 'guardianDown') { stage.shake = 1.2; this.push = 1; for (let i = 0; i < 3; i += 1) rings.fire(e.x, e.z, 6 + i * 3, [PALETTE.ivory, PALETTE.amber, PALETTE.magenta][i], 0.7 + i * 0.25); sparks.burst(e.x, 1.6, e.z, 120, 17, GOLD, { size: 0.09, life: 1.3 }); sparks.burst(e.x, 1.6, e.z, 60, 11, PINK, { size: 0.1, life: 1.1 }); }
-    else if (e.type === 'strike') { stage.shake = Math.max(stage.shake, 0.75); sparks.burst(e.x, 0.6, e.z, 50, 12, RED, { size: 0.08 }); }
+    } else if (e.type === 'bull') { rings.fire(e.x, e.z, 4, PALETTE.red, 0.9); stage.shake = 0.9; }
+    else if (e.type === 'lock') rings.fire(e.x, e.z, 3, PALETTE.red, 0.35);
+    else if (e.type === 'charge') { stage.shake = Math.max(stage.shake, 0.45); sparks.burst(e.x, 0.4, e.z, 26, 6, new T.Color(0.6, 0.42, 0.34), { size: 0.2, life: 0.7 }); }
+    else if (e.type === 'ole') { this.kilo.cheer(); this.push = Math.max(this.push, 0.4); rings.fire(e.x, e.z, 2.6, PALETTE.amber, 0.55); sparks.burst(e.x, 1, e.z, 26, 7, GOLD, { size: 0.09, life: 0.7 }); }
+    else if (e.type === 'crash') { stage.shake = 1.1; rings.fire(e.x, e.z, 4.6, e.gate >= 0 ? 0xffc24d : 0xffffff, 0.55); sparks.burst(e.x, 1.2, e.z, 60, 11, e.gate >= 0 ? GOLD : WHITE, { size: 0.1, life: 0.9 }); sparks.burst(e.x, 0.4, e.z, 30, 6, new T.Color(0.6, 0.45, 0.4), { size: 0.22, life: 1 }); if (e.gate >= 0) this.forge.surge(e.gate); }
+    else if (e.type === 'roped') { stage.shake = Math.max(stage.shake, 0.8); this.push = 0.7; rings.fire(e.x, e.z, 4.2, PALETTE.cyan, 0.6, 1); sparks.burst(e.x, 1.6, e.z, 60, 11, CYAN, { size: 0.1, life: 0.9 }); this.kilo.cheer(); }
+    else if (e.type === 'sameLoop') rings.fire(e.x, e.z, 2.8, 0x8fa4d0, 0.45, 1);
     else if (e.type === 'gate') { if (e.free) this.fillGates(world); }
-    else if (e.type === 'exposed') rings.fire(e.x, e.z, 3, PALETTE.amber, 0.7);
-    else if (e.type === 'ignite') { stage.shake = 1.1; this.push = 1; this.forge.sweep(0, 0); for (let i = 0; i < 4; i += 1) rings.fire(0, 0, 4 + i * 4, [0xffffff, 0xffd27a, PALETTE.amber, 0xffffff][i], 0.7 + i * 0.28); sparks.burst(0, 0.5, 0, 300, 19, GOLD, { size: 0.1, life: 1.7, up: 1.3 }); this.kilo.cheer(); }
+    else if (e.type === 'tamed') { stage.shake = 1.1; this.push = 1; this.forge.sweep(0, 0); for (let i = 0; i < 4; i += 1) rings.fire(e.x, e.z, 4 + i * 4, [0xffffff, 0xffd27a, PALETTE.amber, 0xffffff][i], 0.7 + i * 0.28); sparks.burst(e.x, 0.5, e.z, 300, 19, GOLD, { size: 0.1, life: 1.7, up: 1.3 }); this.kilo.cheer(); }
+    else if (e.type === 'trample') { this.cast.capture(e.id, e.x, e.z); sparks.burst(e.x, 0.8, e.z, 24, 9, GOLD, { size: 0.09, life: 0.7 }); stage.shake = Math.max(stage.shake, 0.3); }
     else if (e.type === 'hurt') { this.kilo.flinch(); stage.shake = 1; rings.fire(e.x, e.z, 3.4, PALETTE.red, 0.5, 1); sparks.burst(e.x, 1.2, e.z, 60, 9, RED, { size: 0.09, life: 0.8 }); sparks.burst(e.x, 1.2, e.z, 20, 5, CYAN, { life: 0.6 }); }
-    else if (e.type === 'deflect') { rings.fire(e.x, e.z, 2.8, 0xb79bff, 0.45, 1); sparks.burst(e.x, 1, e.z, 16, 5, new T.Color(1, 0.8, 1.9), {}); }
     else if (e.type === 'anchor') { if (this.endsLeft > 0.7) return; /* the capture is already lighting this spot */ rings.fire(e.x, e.z, 1.2, 0xffffff, 0.4); sparks.burst(e.x, 0.2, e.z, 16, 4.5, WHITE, { life: 0.45 }); }
     else if (e.type === 'late' || e.type === 'anchorLost') { rings.fire(e.x, e.z, 0.9, 0x8fa4d0, 0.45); }
-    else if (e.type === 'spawn') rings.fire(e.x, e.z, 2.4, { scarab: PALETTE.magenta, goldie: PALETTE.amber, stinger: PALETTE.red }[e.kind], 0.75);
+    else if (e.type === 'spawn') rings.fire(e.x, e.z, 2.4, PALETTE.magenta, 0.75);
     else if (e.type === 'bump') sparks.burst(e.x, 0.5, e.z, 8, 4, WHITE, { life: 0.3 });
     else if (e.type === 'bowled') { rings.fire(e.x, e.z, 1.5, PALETTE.amber, 0.4); sparks.burst(e.x, 0.6, e.z, 14, 6, GOLD, { life: 0.5 }); }
-    else if (e.type === 'dash') sparks.burst(e.x, 0.7, e.z, 14, 5, new T.Color(1.8, 0.7, 0.2), { life: 0.4 });
   }
-
-  /** A few orbs of a gate's own light, thrown from its pylon to a point. */
-  bolt(dock, to) { for (let k = 0; k < 4; k += 1) this.orbs.send({ x: dock.x * (1 - k * 0.12), z: dock.z * (1 - k * 0.12) }, { x: to.x, y: 1.6, z: to.z }, k * 0.04, 0xffb43c); }
 
   /** The pylons take the light that has just landed; one that is full raises its gate. */
   fillGates(world) {
@@ -116,7 +113,7 @@ export class ForgeView {
     let spin = (heading - (this.heading ?? heading)) % (Math.PI * 2); if (spin > Math.PI) spin -= Math.PI * 2; if (spin < -Math.PI) spin += Math.PI * 2;
     this.heading = heading; this.turn += ((dt > 0 ? spin / dt : 0) - this.turn) * 0.25;
     this.kilo.root.position.copy(this.point); this.shadow.position.x = kilo.x; this.shadow.position.z = kilo.z;
-    this.kilo.run(dt, { vx: kilo.vx, vz: kilo.vz, spin: this.turn, power: 0.95 + (world.chain - 1) * 0.12, hurt: kilo.mercy > 0.45 });
+    this.kilo.root.position.y = world.tamed ? RIDE_HEIGHT : 0; if (world.tamed) { this.kilo.root.rotation.y = heading; this.kilo.poseRide(dt, 'happy'); } else this.kilo.run(dt, { vx: kilo.vx, vz: kilo.vz, spin: this.turn, power: 0.95 + (world.chain - 1) * 0.12, hurt: kilo.mercy > 0.45 });
     this.kilo.root.visible = kilo.mercy <= 0 || kilo.mercy > 1.05 || Math.sin(t * 38) > -0.35;
     this.halo.position.x = kilo.x; this.halo.position.z = kilo.z; this.halo.scale.setScalar(1 + 0.05 * Math.sin(t * 6));
     this.kilo.nozzle.getWorldPosition(this.spool); this.arena.worldToLocal(this.spool);
@@ -124,14 +121,23 @@ export class ForgeView {
     if (Math.hypot(kilo.vx, kilo.vz) > 3 && Math.random() < 0.6) this.sparks.add(this.spool.x, 0.3, this.spool.z, (Math.random() - 0.5) * 2 - kilo.vx * 0.15, 1.2 * Math.random(), (Math.random() - 0.5) * 2 - kilo.vz * 0.15, 0.25, 1.1, 1.5, 0.35, 0.045);
     if ((this.previewIn -= dt) <= 0) { this.previewIn = PREVIEW_EVERY; this.preview = world.over ? null : world.preview(); this.held = new Set(this.preview?.held); }
     this.flash.promise(this.preview?.poly, t); this.edge.show(this.endsLeft > 0.1 ? this.closed : this.preview, t); // the gold side stays for a moment after the loop has shut
-    if ((this.endsLeft -= dt) <= 0) this.ends = []; this.ties.show(world, this.preview, t, this.ends); this.cast.sync(world.foes, t, this.held); this.cast.updateLeaving(dt);
-    const g = world.guardian; this.eclipse.root.visible = Boolean(g); if (g) this.eclipse.place(g, t); this.marks.show(g, t);
+    if ((this.endsLeft -= dt) <= 0) this.ends = []; this.ties.show(world, this.preview, t, this.ends); this.cast.sync(world.foes, t, this.held); this.cast.updateLeaving(dt); this.drawBull(dt, t, world);
     const tied = world.anchors[world.anchors.length - 1]?.gate;
     this.shown.forEach((s, i) => { s.full = Math.max(0, Math.min(1, 1 - (world.spent[i] - world.time) / GATE.refill)); s.use = tied === i || this.preview?.gate === i; });
-    this.forge.update(dt, t, this.shown, { turn: world.turn, heat: world.overdrive ? 1 : 0, ignited: world.ignited });
-    this.reactor.update(dt, t, this.shown.filter((s) => s.live).length, world.ignited, world.ignitable); this.space.update(dt, t);
+    this.forge.update(dt, t, this.shown, { heat: world.finale && !world.tamed ? 1 : 0, ignited: world.tamed });
+    this.reactor.update(dt, t, this.shown.filter((s) => s.live).length, world.tamed); this.space.update(dt, t);
     this.rings.update(dt); this.flash.update(dt); this.orbs.update(dt); this.sparks.update(t, this.stage.camera.aspect);
-    if (camera) this.gameCamera(dt, kilo);
+    if (camera) this.gameCamera(dt, kilo, world.bull, world.tamed);
+  }
+
+  /** The bull in his rage, or under KILO once he is tamed. */
+  drawBull(dt, t, world) {
+    const b = world.bull, { bull, sparks } = this, k = world.kilo, v = Math.hypot(k.vx, k.vz); bull.root.visible = Boolean(b) || world.tamed; if (!bull.root.visible) return;
+    if (!b) { bull.place({ x: k.x, z: k.z, vx: k.vx, vz: k.vz, face: this.heading, aim: 0, state: v > 2 ? 'charge' : 'stalk', clock: 1, ropes: BULL.ropes }, t); bull.lane.visible = false; }
+    else bull.place(b, t, world);
+    if ((this.puff -= dt) > 0) return; const run = b?.state === 'charge', angry = b && (run || b.state === 'aim'); this.puff = angry ? 0.025 : 0.16; // steam from the nose, and dust from the hoofs
+    if (angry) { const n = this.arena.worldToLocal(bull.nose()), sx = Math.sin(b.face), sz = Math.cos(b.face); for (const s of [1, -1]) sparks.add(n.x + sz * s * 0.25, n.y, n.z - sx * s * 0.25, sz * s * 2.2 + sx, 0.9, -sx * s * 2.2 + sz, 0.75, 0.8, 0.9, 0.45, 0.2); }
+    if (run || (!b && v > 4)) sparks.add(bull.root.position.x + (Math.random() - 0.5) * 2, 0.2, bull.root.position.z + (Math.random() - 0.5) * 2, 0, 1.6 * Math.random(), 0, 0.5, 0.36, 0.3, 0.5, 0.26);
   }
 
   /** Screen position of a floor point, for the score pop-ups. */

@@ -70,27 +70,22 @@ export class StarReactor {
     this.light = new T.PointLight(0xffa040, 0, 12, 1.5); this.light.position.y = 2.6; this.root.add(this.light);
     this.beamGlow = beamMaterial(1.2, 0.72, 0.28);
     this.beam = new T.Mesh(new T.CylinderGeometry(1.5, 0.95, 9, 40, 1, true), this.beamGlow); this.beam.position.y = 4.4; this.root.add(this.beam);
-    // Once ECLIPSE is broken the star can be lit: two arrows chase each other round it on the floor.
-    this.call = { value: 0 }; this.clock = { value: 0 };
-    this.invite = new T.Mesh(new T.RingGeometry(1.75, 2.75, 96, 1).rotateX(-Math.PI / 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { uOn: this.call, uTime: this.clock }, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: 'uniform float uOn; uniform float uTime; varying vec3 vP; void main(){ float r = (length(vP.xz) - 1.75), a = fract(atan(vP.z, vP.x) / 3.14159265 + uTime * 0.55); float body = smoothstep(0.17, 0.12, abs(r - 0.5)) * smoothstep(0.1, 0.25, a) * step(a, 0.8), head = step(0.8, a) * smoothstep(0.02, 0.0, abs(r - 0.5) - (0.98 - a) * 2.6); gl_FragColor = vec4(vec3(1.9, 1.25, 0.35) * max(body, head) * uOn, 1.0); }' }));
-    this.invite.position.y = 0.09; this.invite.renderOrder = 3; this.root.add(this.invite);
     this.open = 0.3; this.heat = 0.15;
   }
 
-  snap() { this.call.value = 0; this.open = 0.34; this.heat = 0.12; this.beamGlow.uniforms.uPower.value = 0; }
+  snap() { this.open = 0.34; this.heat = 0.12; this.beamGlow.uniforms.uPower.value = 0; }
 
-  /** `live` gates that stand, `ignited` for the finale, `ready` when one loop round it would light it. Until then it stays a dim ember, well under the light of play. */
-  update(dt, time, live, ignited, ready = false) {
-    const k = 1 - Math.exp(-dt * 2.6); this.clock.value = time; this.call.value += ((ready ? 0.85 + 0.25 * Math.sin(time * 8) : 0) - this.call.value) * Math.min(1, dt * 8); this.invite.visible = this.call.value > 0.01;
-    this.open += ((ignited || ready ? 1.36 : [0.34, 0.62, 0.94, 1.3][live]) - this.open) * k;
-    this.heat += ((ignited ? 1.25 : ready ? 0.8 : [0.12, 0.25, 0.4, 0.62][live]) - this.heat) * k;
+  /** `live` gates that stand, `ignited` once the bull is tamed. Until then it stays a dim ember, well under the light of play. */
+  update(dt, time, live, ignited) {
+    const k = 1 - Math.exp(-dt * 2.6);
+    this.open += ((ignited ? 1.36 : [0.34, 0.62, 0.94, 1.3][live]) - this.open) * k;
+    this.heat += ((ignited ? 1.25 : [0.12, 0.25, 0.4, 0.62][live]) - this.heat) * k;
     this.blades.forEach((b) => { b.position.x = this.open; });
     this.star.update(time, this.heat);
     this.star.root.position.y = -0.75 + this.heat * 0.12;
     this.star.root.scale.setScalar(1 + Math.max(0, this.heat - 1) * 1.6);
     this.light.intensity = 2 + this.heat * this.heat * 17; // it floods the deck only once it burns
-    const beam = this.beamGlow.uniforms.uPower; beam.value += ((ignited ? 1.5 : ready ? 0.7 : live === 3 ? 0.35 : 0) - beam.value) * k;
+    const beam = this.beamGlow.uniforms.uPower; beam.value += ((ignited ? 1.5 : live === 3 ? 0.35 : 0) - beam.value) * k;
     this.beam.visible = beam.value > 0.01;
   }
 }
@@ -100,24 +95,4 @@ export function beamMaterial(r, g, b) {
   return new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { uColor: { value: new T.Color(r, g, b) }, uPower: { value: 0 } },
     vertexShader: 'varying float vUp; varying float vF; void main(){ vUp = uv.y; vec4 p = modelViewMatrix * vec4(position,1.0); vF = abs(dot(normalize(normalMatrix * normal), normalize(-p.xyz))); gl_Position = projectionMatrix * p; }',
     fragmentShader: 'uniform vec3 uColor; uniform float uPower; varying float vUp; varying float vF; void main(){ float up = max(0.0, 1.0 - vUp); gl_FragColor = vec4(uColor * uPower * up * up * vF * vF * vF, 1.0); }' });
-}
-
-/** Title and results: the reignited star inside three brass gimbal rings. */
-export class HeroStar {
-  constructor(m, radius = 2.2) {
-    this.root = new T.Group();
-    this.star = new LivingStar(radius, { corona: 4.4, rays: 16, gain: 0.62, haze: 0.42 }); this.root.add(this.star.root);
-    this.rings = [[1.2, 0.024], [1.35, 0.026], [1.52, 0.03]].map(([k, r], n) => {
-      const g = joint(this.root), kit = new Kit(), R = radius * k;
-      kit.add(m.brass, hoop(R, radius * r, 120, 12), { s: [1, 1, 1.7] });
-      for (let i = 0; i < 12; i += 1) { const a = (i / 12) * TAU, p = [Math.cos(a) * R, Math.sin(a) * R, 0]; kit.add(i % 3 ? m.darkBrass : m.graphite, box(radius * 0.12, radius * 0.08, radius * 0.15, radius * 0.025), { p, r: [0, 0, a] }); if (i % 3 === 0) kit.add(m.cyanSoft, box(radius * 0.05, radius * 0.05, radius * 0.165, radius * 0.01), { p, r: [0, 0, a] }); }
-      kit.into(g, { cast: false, receive: false });
-      return { g, n };
-    });
-  }
-
-  update(time, heat = 1) {
-    this.star.update(time, heat);
-    this.rings.forEach(({ g, n }) => { g.rotation.set(1.22 + 0.16 * Math.sin(time * 0.4 + n * 2), 0.5 * Math.sin(time * 0.23 + n * 1.7), [0.5, -0.35, 0.08][n]); g.children.forEach((c) => { c.rotation.z = time * [0.4, -0.3, 0.2][n]; }); });
-  }
 }

@@ -1,7 +1,7 @@
 // LUMEN FORGE: a 60-second arcade run. This file only conducts: rules, picture, sound and screens live in their own files.
-import { RUN_SECONDS, STEP, groupFactor } from './forge_rules.js';
+import { BULL, REWARD, RUN_SECONDS, STEP, groupFactor } from './forge_rules.js';
 import { ForgeWorld } from './forge_world.js';
-import { bare } from './foe_minds.js';
+import { dizzy } from './foe_minds.js';
 import { ArrowInput } from './arrow_input.js';
 import { ForgeHud } from './forge_hud.js';
 import { ForgeSound } from './forge_sound.js';
@@ -18,13 +18,10 @@ const saveBest = (n) => { try { localStorage.setItem(BEST_KEY, String(n)); } cat
 export class LumenForge {
   constructor() {
     this.stage = new ForgeStage(document.getElementById('forge'), { quality: params.get('quality') ?? 'high' });
-    this.view = new ForgeView(this.stage); this.scene = new TitleScene(this.view); this.sound = new ForgeSound();
+    this.view = new ForgeView(this.stage); this.scene = new TitleScene(this.view, params.get('name') === 'forge' ? ['LUMEN', 'FORGE'] : undefined); this.sound = new ForgeSound();
     this.hud = new ForgeHud(document.getElementById('hud'), (what) => this.act(what));
     this.world = new ForgeWorld(1); this.best = readBest();
-    this.view.onGate = () => { // told as the gate rises, after the catch that paid for it
-      const w = this.world, n = this.view.shown.filter((g) => g.live).length; if (w.overdrive) return; this.sound.cue('relay');
-      this.hud.banner(`GATE ${n}/3`, n === 1 ? 'Fly out through it, loop back through it' : n === 3 ? 'All three stand. Bring on ECLIPSE' : 'Gold closes the loop and pays double', '#ffd27a');
-    };
+    this.view.onGate = () => { if (this.world.finale) return; this.sound.cue('relay'); if (this.view.shown.filter((g) => g.live).length === 1) this.hud.banner('GOLDEN GATE', 'Close a loop on it for double', '#ffd27a'); }; // told as the gate rises, after the catch that paid for it
     this.input = new ArrowInput((e) => this.key(e), () => this.pause(true));
     this.view.warm(); this.screen = null; this.paused = false; this.slow = 0; this.late = 0; this.frames = [];
     addEventListener('resize', () => { this.stage.resize(); if (this.screen !== 'play') this.scene.layout(); });
@@ -36,13 +33,13 @@ export class LumenForge {
   goTitle() { this.screen = 'title'; this.view.reset(); this.scene.show('title'); this.hud.show('title'); this.hud.setBest(this.best); this.sound.setHum(0, 1); this.sound.play(-1); }
 
   start(seed = Math.floor(Math.random() * 2 ** 31)) {
-    this.world.reset(seed); this.view.reset(); this.scene.show(null); this.hud.show('play'); this.screen = 'play'; this.running = false; this.debt = 0; this.after = 0; this.bowledAt = -9; this.reasons = 0; this.paused = false; this.hud.el.pause.hidden = true;
+    this.world.reset(seed); this.view.reset(); this.scene.show(null); this.hud.show('play'); this.screen = 'play'; this.running = false; this.debt = 0; this.after = 0; this.reasons = 0; this.oleAt = this.starAt = -9; this.paused = false; this.hud.el.pause.hidden = true;
     this.sound.wake(); this.sound.cue('start'); this.sound.play(0); this.hud.say('Hold an arrow key to begin.');
   }
 
   finish() {
     const r = this.world.report(), record = r.score > this.best; if (record) { this.best = r.score; saveBest(r.score); }
-    this.screen = 'results'; this.scene.show({ won: 'won', survived: 'held', looped: 'lost' }[r.outcome]); this.hud.show('results'); this.hud.setBest(0); this.hud.results(r, this.best, record);
+    this.screen = 'results'; this.scene.show({ won: 'won', survived: 'held', trampled: 'lost' }[r.outcome]); this.hud.show('results'); this.hud.setBest(0); this.hud.results(r, this.best, record);
     this.sound.play(-1); this.sound.cue(r.outcome === 'won' ? 'won' : 'lost'); if (record) setTimeout(() => this.sound.cue('record'), 900); this.shownAt = performance.now();
   }
 
@@ -67,18 +64,15 @@ export class LumenForge {
 
   // ---- the run -----------------------------------------------------------------------------------------------
 
-  /** The next objective in a few words. Each lesson is said only until the player has done it once. */
+  /** The next thing to do, in a few words. Each lesson is said only until the player has done it once. */
   advice() {
-    const w = this.world, s = w.stats;
+    const w = this.world, s = w.stats, b = w.bull;
     if (!this.running) return 'Hold an <em>arrow key</em> to begin';
     if (w.over) return '';
-    if (w.ignited) return 'You <em>win</em>. Every catch pays <em>×2</em>';
-    if (w.ignitable) return '<em>Circle the star</em> to light it';
-    if (w.guardian) return bare(w.guardian) ? '<em>Circle ECLIPSE</em>' : 'Leave the <b>red marks</b>';
-    if (w.powered === 0 && this.view.held.size > 1) return 'Close the <em>loop</em>!';
-    if (s.circuits === 0) return '<em>Loop</em> the pink bugs';
-    if (w.powered === 0) return 'Bugs power the <i>golden gate</i>';
-    if (s.golden === 0) return w.anchors.length > 0 ? 'Round the bugs, back to the <i>gate</i>' : 'Fly through the <i>golden gate</i>';
+    if (w.tamed) return s.tramples ? '' : '<em>Run them down!</em>';
+    if (dizzy(b) && s.ropes === 0) return '<em>Loop the dizzy bull!</em>';
+    if (b && s.oles === 0) return 'Let him charge, then <b>jump aside</b>';
+    if (s.circuits === 0) return this.view.held?.size > 0 ? 'Cross your <em>line</em> to close it!' : 'Run a <em>loop</em> round the pink bugs';
     return '';
   }
 
@@ -101,25 +95,25 @@ export class LumenForge {
         above.y -= innerHeight * 0.07; below.y += innerHeight * 0.075; const spot = above.y > innerHeight * 0.26 && (below.y > innerHeight * 0.77 || far(above) > far(below)) ? above : { x: below.x, y: Math.min(innerHeight * 0.77, below.y) };
         this.besideKilo(spot, innerWidth * 0.2);
         const paid = `+${e.points.toLocaleString('en-US')}`, ink = living ? '#ffd27a' : '#a9f6ff'; if (n === 1) { hud.pop(paid, spot, ink, 0.8); if (living) this.slow = 0.03; break; } // one bug is a small thing: no headline
-        hud.makeWay(); hud.pop(`${n} CAUGHT`, spot, ink, 1.35 + Math.min(0.6, n / 12), paid, (this.reasons += 1) > 4 ? '' : [living && e.power > 1 ? `GOLD ×${e.power}` : '', n >= 3 ? `GROUP ×${groupFactor(n)}` : ''].filter(Boolean).join('  '));
+        hud.makeWay(); hud.pop(`${n} CAUGHT`, spot, ink, 1.35 + Math.min(0.6, n / 12), paid, (this.reasons += 1) > 4 ? '' : [e.ole ? 'OLÉ ×2' : '', living ? 'GOLD ×2' : '', n >= 3 ? `GROUP ×${groupFactor(n)}` : ''].filter(Boolean).join('  '));
         if (n >= 4 || living) this.slow = 0.055; break;
       }
       case 'gate': if (e.free) break; this.slow = 0.07; hud.say(`Golden gate raised. ${e.up} of 3.`); break;
-      case 'charge_gate': sound.cue('feed', e.cells); break;
-      case 'phase': sound.play(e.index); if (e.index === 1) hud.banner(e.name, 'Red bugs sting. Dodge the lane, then loop them'); else if (e.index === 2) hud.banner(e.name, 'Bigger herds, faster bugs. Catch them together'); break;
-      case 'guardian': sound.cue('guardian'); hud.banner('ECLIPSE', world.gatesUp.length > 0 ? 'Your gates strike it. Circle its open core' : 'Dodge, then circle its open core', '#ff8aa8'); hud.say('Eclipse, the corrupted guardian, has arrived.'); break;
-      case 'guardianHit': sound.cue('guardianHit'); if (e.health > 0) hud.pop(`−${e.amount}`, this.besideKilo(view.project(e.x, 4.2, e.z)), e.by === 'loop' ? '#ff9db8' : '#ffd27a', 1.4, e.by === 'loop' ? 'ARMOUR TORN' : 'GATE STRIKE'); this.slow = 0.07; break;
-      case 'guardianDown': sound.cue('guardianDown'); hud.banner('ECLIPSE BROKEN', 'Circle the star to win', '#ffc65c'); this.slow = 0.14; break;
-      case 'ignite': sound.cue('ignite'); hud.banner('STAR REIGNITED', 'You win. +10,000, and every catch pays double', '#ffdf9a'); this.slow = 0.16; break;
-      case 'hurt': sound.cue('hurt'); hud.hurt(); this.slow = 0.08; hud.say(`Hit. Integrity ${e.left}.`); break;
-      case 'tick': sound.cue('tick', e.left); if (e.left !== 10 || world.ignited) break; // the last ten seconds always say what can still win the run
-        if (world.guardian) hud.banner('OVERDRIVE', 'Its core is bare. Circle it now', '#ff8aa8'); else if (world.ignitable) hud.banner('TEN SECONDS', 'Circle the star to win', '#ffc65c'); break;
-      case 'bump': sound.cue('bump'); break;
-      case 'bowled': sound.cue('bowled'); if (world.time > (this.bowledAt ?? -9) + 1) hud.pop('BOWLED', at(), '#ffd27a', 0.8, 'LOOP THEM NOW'); this.bowledAt = world.time; break;
+      case 'feed': sound.cue('feed', e.cells); break;
+      case 'phase': sound.play(e.index); if (e.index === 4 && world.bull) hud.banner('LAST RODEO', 'One loop on the dizzy bull wins', '#ff8f7a'); break;
+      case 'bull': sound.cue('bull'); hud.banner('BULL BUG!', 'Let him charge, then jump aside', '#ff7a66'); hud.say('Bull Bug has arrived.'); break;
+      case 'lock': sound.cue('lock'); hud.pop('DODGE!', this.besideKilo(view.project(e.x, 3.6, e.z)), '#ff5a48', 1.5); break;
+      case 'ole': sound.cue('ole'); hud.makeWay(); hud.pop('OLÉ!', this.besideKilo(view.project(e.x, 3.4, e.z)), '#ffd23c', 2.3, 'NEXT LOOP ×2'); this.slow = 0.09; this.oleAt = world.time; hud.say('Olé! The next loop pays double.'); break;
+      case 'crash': sound.cue('crash'); this.slow = 0.05; if (world.time > this.oleAt + 1.2) hud.pop('DIZZY!', this.besideKilo(view.project(e.x, 4, e.z)), '#8ff7ff', 1.4, 'LOOP HIM'); break;
+      case 'roped': sound.cue('roped'); this.slow = 0.09; if (e.left > 0) hud.pop(`ROPED ${BULL.ropes - e.left}/${BULL.ropes}`, this.besideKilo(view.project(e.x, 4, e.z)), '#8ff7ff', 1.9, `+${(REWARD.rope * e.n).toLocaleString('en-US')}`); break;
+      case 'tamed': sound.cue('tamed'); hud.banner('BULL TAMED!', 'You win. Ride him, run them down', '#ffdf9a'); hud.say('Bull tamed. You win.'); this.slow = 0.16; break;
+      case 'trample': sound.cue('capture', 2); hud.pop(`+${e.points.toLocaleString('en-US')}`, at(), '#ffd27a', 1); break;
+      case 'sameLoop': sound.cue('late'); hud.pop('HE KNOWS THAT ONE', at(), '#d5dcf2', 0.8, 'LOOP SOMEWHERE NEW'); break;
+      case 'starLoop': if (world.time > this.starAt + 2) hud.pop('NOT ROUND THE STAR', at(), '#d5dcf2', 0.7); this.starAt = world.time; break;
+      case 'hurt': sound.cue('hurt'); hud.hurt(); this.slow = 0.1; hud.pop('BONK!', this.besideKilo(at()), '#ff5a48', 1.8); hud.say(`Hit. ${e.left} hearts left.`); break;
+      case 'tick': sound.cue('tick', e.left); break;
       case 'late': this.missed = { x: e.x, z: e.z, at: world.time + 0.3 }; break; // told only if no loop shuts right after
-      case 'exposed': sound.cue('exposed'); if (e.by === 'network') break; hud.pop('CORE OPEN', view.project(e.x, 3.6, e.z), '#ffe2a6', 1); break;
-      case 'deflect': sound.cue('deflect'); hud.pop('SHIELDED', at(), '#d5dcf2', 0.8); break;
-      case 'warn': case 'dash': case 'charge': case 'strike': case 'chainLost': case 'anchor': case 'anchorLost': sound.cue(e.type); break;
+      case 'warn': case 'charge': case 'panic': case 'bump': case 'bowled': case 'chainLost': case 'anchor': case 'anchorLost': sound.cue(e.type); break;
       default:
     }
   }
@@ -142,8 +136,8 @@ export class LumenForge {
     let pace = 1; if (this.slow > 0) { this.slow -= dt; pace = 0.12; }
     if (this.running && !w.over && dt > 0) this.advance(dt * pace);
     this.sound.setHum(this.paused || w.over ? 0 : Math.min(1, Math.hypot(w.kilo.vx, w.kilo.vz) / 7.8), w.chain);
-    this.view.draw(dt * (w.over ? 0.35 : Math.max(pace, 0.35)), w); this.hud.update(dt, w, this.advice()); this.hud.clearOf(this.view.project(w.kilo.x, 2, w.kilo.z)); this.stage.render();
-    if (w.over && dt > 0 && (this.after += dt) > (w.ignited ? 1.5 : 1.15)) this.finish();
+    this.view.draw(dt * (w.over ? 0.35 : Math.max(pace, 0.35)), w); this.hud.update(dt, w, this.advice()); this.stage.render();
+    if (w.over && dt > 0 && (this.after += dt) > (w.tamed ? 1.5 : 1.15)) this.finish();
   }
 
   loop() {

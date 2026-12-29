@@ -16,7 +16,7 @@ const STRIP = `uniform float uTime; uniform float uLit; uniform float uFull; uni
     vec3 dark = mix(vec3(0.16,0.1,0.05), vec3(0.4,0.26,0.1), rim); gl_FragColor = vec4(mix(dark, gold, on), smoothstep(1.0, 0.94, d) * uLit * mix(max(rim, arrow * 0.35), 1.0, max(uUse, 1.0 - on))); }`;
 
 export class GoldenGate {
-  constructor(root, spokes, m, index) {
+  constructor(root, m, index) {
     const a = GATE.angles[index]; this.index = index; this.up = 0; this.surge = 0; this.kick = 0; this.last = 0;
     // ---- the pylon on the rim
     this.dock = joint(root, Math.cos(a) * DOCK.orbit, 0, Math.sin(a) * DOCK.orbit); this.dock.rotation.y = -a;
@@ -26,8 +26,8 @@ export class GoldenGate {
     base.into(this.dock);
     this.cells.forEach((mat, i) => { const k = new Kit(); k.add(mat, hoop(0.94, 0.085, 24, 10, TAU / GATE.cells - 0.24), { r: [Math.PI / 2, 0, 0.12 + (i / GATE.cells) * TAU], p: [0, 0.27, 0] }); k.into(this.dock, { cast: false }); });
     this.lampGlow = new T.MeshBasicMaterial(); this.lamp = new T.Mesh(new T.OctahedronGeometry(0.42, 0).scale(1, 1.5, 1), this.lampGlow); this.lamp.position.y = 1.25; this.dock.add(this.lamp);
-    // ---- the gate itself, on the hub that turns
-    this.arm = joint(spokes); this.arm.rotation.y = -a;
+    // ---- the gate itself
+    this.arm = joint(root); this.arm.rotation.y = -a;
     this.posts = [GATE.from, GATE.to].map((x) => {
       const post = joint(this.arm, x, 0, 0), kit = new Kit();
       kit.add(m.graphite, turned([[0.34, 0], [0.32, 0.12], [0.2, 0.18], [0.17, 0.4], [0, 0.42]], 28)).add(m.brass, turned([[0.32, 0.05], [0.38, 0.1], [0.3, 0.16]], 32)).add(this.lampGlow, ball(0.2, 20, 14), { p: [0, 0.5, 0] }); kit.into(post); return post;
