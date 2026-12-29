@@ -75,8 +75,9 @@ export class LumenForge {
     if (w.ignited) return 'You <em>win</em>. Every catch pays <em>×2</em>';
     if (w.ignitable) return '<em>Circle the star</em> to light it';
     if (w.guardian) return bare(w.guardian) ? '<em>Circle ECLIPSE</em>' : 'Leave the <b>red marks</b>';
+    if (w.powered === 0 && this.view.held.size > 1) return 'Close the <em>loop</em>!';
     if (s.circuits === 0) return '<em>Loop</em> the pink bugs';
-    if (w.powered === 0) return this.view.held.size > 1 ? 'Close the <em>loop</em>!' : 'Bugs power the <i>golden gate</i>';
+    if (w.powered === 0) return 'Bugs power the <i>golden gate</i>';
     if (s.golden === 0) return w.anchors.length > 0 ? 'Round the bugs, back to the <i>gate</i>' : 'Fly through the <i>golden gate</i>';
     return '';
   }

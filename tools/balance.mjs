@@ -11,7 +11,7 @@ const { STEP } = rules;
 for (const [name, part] of Object.entries(JSON.parse(process.env.RULES ?? '{}'))) Object.assign(rules[name], part);
 const RUNS = Number(process.argv[2] ?? 60), FROM = Number(process.env.FROM ?? 1);
 
-const PILOTS = {
+export const PILOTS = {
   idle: () => ({ decide: () => ({ x: 0, z: 0 }) }),
   // The exploits worth fearing: circling the rim, and circling the star.
   rim: () => ({ decide: (w) => orbit(w, 8) }),
