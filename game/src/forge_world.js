@@ -262,7 +262,7 @@ export class ForgeWorld {
   }
 
   /** Whether KILO closed two loops on this very spot just now, bugs or no bugs: laps run blind in one place do not fool the bull. */
-  looped({ x, z }) { return this.laps.filter((l) => this.time - l.time > 1 && encloses(l.poly, x, z, 0)).length > 1; }
+  looped({ x, z }) { return this.laps.filter((l) => this.time - l.time > 1 && encloses(l.poly, x, z, BULL.wary)).length > 1; }
 
   nearestDormant(at) {
     let best = null;

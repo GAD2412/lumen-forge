@@ -39,7 +39,7 @@ const FLOOR_LIGHT = `uniform float uTime; uniform float uGold; uniform float uHe
     vec3 c = mix(vec3(0.055,0.045,0.27), vec3(0.03,0.12,0.42), smoothstep(3.0, 9.2, r)) * 0.62; // one clear blue, so everything that stands on it stands out
     float ray = 0.5 + 0.5 * sin(a * 9.0 + sin(r * 0.9 - uTime * 1.4) * 0.8), run = pow(0.5 + 0.5 * sin(r * 1.5 - uTime * 7.0), 4.0);
     c += vec3(0.95,0.16,0.05) * uHeat * 0.55 * run * smoothstep(5.6, 9.0, r); // the last ten seconds: heat beats along the rim, and the floor of play stays dark
-    c += vec3(1.0,0.52,0.12) * uGold * (0.1 + 0.3 * run * ray);
+    c += vec3(1.0,0.52,0.12) * uGold * (0.02 + 0.22 * run * ray * smoothstep(2.0, 8.5, r));
     float w = length(vP - uWave.xy) - uWave.z; c += vec3(1.0,0.62,0.2) * exp(-w * w * 1.8) * uWave.w * 0.5;
     gl_FragColor = vec4(c * smoothstep(9.3, 8.7, r), 1.0); }`;
 
@@ -55,7 +55,7 @@ export class CelestialForge {
   }
 
   buildFloor(m) {
-    const color = engrave(2048, { stone: (v, row) => `hsl(${230 + v * 6} ${54 + v * 6}% ${[13, 11.5, 12.5, 9.5, 11][row] + v * 3}%)`, seam: '#060918', brass: '#8a6c3c', wear: (v) => `rgba(150,170,255,${0.05 + v * 0.1})` });
+    const color = engrave(2048, { stone: (v, row) => `hsl(${230 + v * 6} ${54 + v * 6}% ${[15, 11, 13.5, 8.5, 11.5][row] + v * 5}%)`, seam: '#060918', brass: '#a57f42', wear: (v) => `rgba(150,170,255,${0.05 + v * 0.1})` });
     color.colorSpace = T.SRGBColorSpace;
     const surface = engrave(1024, { stone: (v) => `rgb(0,${140 + v * 30},${90 + v * 20})`, seam: 'rgb(0,225,40)', brass: 'rgb(0,95,200)', wear: () => 'rgba(0,60,120,.35)' });
     const flat = new T.RingGeometry(1.5, 9.0, 128, 6).rotateX(-Math.PI / 2), uv = flat.attributes.uv, p = flat.attributes.position;

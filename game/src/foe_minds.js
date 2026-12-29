@@ -166,7 +166,7 @@ export const dizzy = (bull) => Boolean(bull) && bull.state === 'dazed';
 
 /** How long the bull stays in his state, as far as it is known. */
 export function lasts(world, bull) {
-  return { arrive: BULL.enter, stalk: over(BULL.patience, world), aim: over(BULL.aim, world) * (bull.run > 0 ? BULL.again : 1), dazed: over(BULL.daze, world) + (bull.gate ? BULL.gate : 0), shake: BULL.shake }[bull.state] ?? Infinity;
+  return { arrive: BULL.enter, stalk: over(BULL.patience, world), aim: over(BULL.aim, world) * (bull.run > 0 ? BULL.again : 1), dazed: over(BULL.daze, world) + (world.finale ? BULL.spent : 0) + (bull.gate ? BULL.gate : 0), shake: BULL.shake }[bull.state] ?? Infinity;
 }
 
 /** He comes over the rim on the side away from KILO. */

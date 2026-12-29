@@ -35,7 +35,7 @@ export const GATE = {
   from: 1.7, to: 6.7, // where it starts and ends, measured from the star
   angles: [-Math.PI / 2, Math.PI / 6, (5 * Math.PI) / 6],
   cells: 4, // bugs it takes to raise one
-  hold: 5, // seconds the line lasts from the gate on, in place of TRAIL.life
+  hold: 6.2, // seconds the line lasts from the gate on, in place of TRAIL.life
   power: 2, // a loop closed on gold pays this much more
   refill: 2.2, // seconds a gate is dark after it has closed a loop
   apart: 3, // line KILO has to draw before he comes back: a gate that sweeps over him does nothing
@@ -82,13 +82,13 @@ export const BULL = {
   patience: [1.7, 0.5], aim: [1.1, 0.7], lock: 0.6, lead: 0.3,
   charge: 15.5, reach: 6.7, // he runs until he is this far from the star
   rest: [4.3, 4.8], // where he sits dizzy: near enough to the star to be circled, too far for the star to be in the loop
-  daze: [4, 3.8], gate: 1.4, // a golden gate knocks him out for longer
+  daze: [4.9, 5.2], gate: 1.4, // a golden gate knocks him out for longer
   shake: 0.9,
-  recall: 9, // for this many seconds he steps out of a loop on ground that KILO has already looped twice
+  recall: 9, wary: 1.2, // for this many seconds he steps out of a loop on ground, or this near it, that KILO has already looped twice
   runs: [1, 1, 1, 2, 2], again: 0.62, // charges in one go, by phase: he turns at the rim and comes straight back after this share of his aim
-  tired: 1, // in the last ten seconds this many are enough
+  tired: 1, spent: 2.4, // in the last ten seconds this many are enough, and he lies there for this much longer
   ropes: 3, gold: 2, // loops it takes to tame him; one closed on gold counts for two
-  panic: 9, huddle: 3, crowd: 7, gap: 1.2, flee: 7, bunch: 4.6, // bugs near his charge run together and freeze in one bunch
+  panic: 9, huddle: 3, crowd: 7, gap: 1.55, flee: 7, bunch: 4.6, // bugs near his charge run together and freeze in one bunch
   bowl: 1.6, daze_bug: 1.2,
   ole: 3.1, // how near KILO lets him pass for it to be an OLE
 };
