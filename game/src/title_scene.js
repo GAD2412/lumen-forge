@@ -87,11 +87,11 @@ const STAGES = {
     bugs: [[-1.5, 3.1, 0.95, 0.62], [1.75, 3.2, -0.75, 0.66]],
   },
   won: {
-    eye: [-2.4, 3.1, 12.4], look: [-2.4, 2.3, 0], near: [1.1, 0.62, 0.12], far: [0.42, 0.06, 0.34], kilo: [0.3, 2.62, 0.1, 1.05, -0.24], bull: [0.35, -0.35, 0, 1.75, -0.3], state: 'stalk',
+    eye: [-2.6, 3.4, 13.3], look: [-2.6, 2.62, 0], near: [1.1, 0.62, 0.12], far: [0.42, 0.06, 0.34], kilo: [0.3, 2.62, 0.1, 1.05, -0.24], bull: [0.35, -0.35, 0, 1.75, -0.3], state: 'stalk',
     bugs: [[-1.6, 3.2, 0.95, 0.66], [2.2, 3.3, -0.75, 0.7]],
   },
 };
-STAGES.held = { ...STAGES.won, near: [0.16, 0.2, 0.55], far: [0.05, 0.06, 0.3], kilo: [-0.5, 0.05, 2.6, 1.15, 0.1], bull: [1.5, -0.1, -1.6, 1.7, -0.5], bugs: [] }; // the minute is up and he is still wild
+STAGES.held = { ...STAGES.won, eye: [-2.4, 3.1, 12.4], look: [-2.4, 2.3, 0], near: [0.16, 0.2, 0.55], far: [0.05, 0.06, 0.3], kilo: [-0.5, 0.05, 2.6, 1.15, 0.1], bull: [1.5, -0.1, -1.6, 1.7, -0.5], bugs: [] }; // the minute is up and he is still wild
 
 const HORN = new T.Vector3(0, 0.32, 0.12); // where he hangs, limp, between the horns
 

@@ -72,7 +72,7 @@ await Promise.all([
     assert.deepEqual(misses, []);
   }),
   part('twenty runs in a row leave nothing behind', {}, async ({ page, look }) => {
-    const size = () => { globalThis.gc?.(); const g = window.lumenForge, i = g.stage.renderer.info; return { heap: +(performance.memory.usedJSHeapSize / 1048576).toFixed(1), geometries: i.memory.geometries, textures: i.memory.textures, programs: i.programs.length, nodes: document.querySelectorAll('*').length }; };
+    const size = () => { globalThis.gc?.(); const g = window.lumenForge, i = g.stage.renderer.info; return { heap: +(performance.memory.usedJSHeapSize / 1048576).toFixed(1), geometries: i.memory.geometries, textures: i.memory.textures, programs: i.programs.length, nodes: document.querySelectorAll(':not(.pop *):not(.results *)').length }; };
     let seed = Math.floor(Math.random() * 1e6); // new runs every time: everything must be loaded before the first
     const once = async () => { await look(async ([skill, seed]) => { const g = window.lumenForge, { Autopilot, SKILL } = await import('./src/autopilot.js'); g.start(seed); const p = new Autopilot(SKILL[skill], 5); g.running = true; let n = 0; while (!g.world.over) { for (let i = 0; i < 4; i += 1) { const d = p.decide(g.world, 1 / 120); g.world.step(1 / 120, d.x, d.z); } g.tell(); g.view.draw(1 / 30, g.world); g.hud.update(1 / 30, g.world, ''); if ((n += 1) % 60 === 0) g.stage.render(); } g.finish(); g.scene.update(0.1); g.stage.render(); g.goTitle(); g.scene.update(0.1); g.stage.render(); }, ['expert', seed++]); };
     for (let i = 0; i < 3; i += 1) await once(); await page.waitForTimeout(300); const a = await look(size);

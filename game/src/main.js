@@ -102,7 +102,7 @@ export class LumenForge {
       case 'feed': sound.cue('feed', e.cells); break;
       case 'phase': sound.play(e.index); if (e.index === 4 && world.bull) hud.banner('LAST RODEO', 'One loop on the dizzy bull wins', '#ff8f7a'); break;
       case 'bull': sound.cue('bull'); hud.banner('BULL BUG!', 'Let him charge, then jump aside', '#ff7a66'); hud.say('Bull Bug has arrived.'); break;
-      case 'lock': sound.cue('lock'); hud.pop('DODGE!', this.besideKilo(view.project(e.x, 4.4, e.z), innerWidth * 0.2), '#ff6a55', 2.1); break;
+      case 'lock': sound.cue('lock'); hud.pop('DODGE!', this.besideKilo(view.project(e.x, 5.4, e.z), innerWidth * 0.2), '#ff6a55', 2.1); break;
       case 'ole': sound.cue('ole'); hud.makeWay(); hud.pop('OLÉ!', this.besideKilo(view.project(e.x, 3.4, e.z)), '#ffd23c', 2.3, 'NEXT LOOP ×2'); this.slow = 0.09; this.oleAt = world.time; hud.say('Olé! The next loop pays double.'); break;
       case 'crash': sound.cue('crash'); this.slow = 0.05; if (world.time > this.oleAt + 1.2) hud.pop('DIZZY!', this.besideKilo(view.project(e.x, 4, e.z)), '#8ff7ff', 1.4, 'LOOP HIM'); break;
       case 'roped': sound.cue('roped'); this.slow = 0.09; if (e.left > 0) hud.pop(`ROPED ${BULL.ropes - e.left}/${BULL.ropes}`, this.besideKilo(view.project(e.x, 4, e.z)), '#8ff7ff', 1.9, `+${(REWARD.rope * e.n).toLocaleString('en-US')}`); break;

@@ -6,11 +6,11 @@
 
 **Dodge the bull. Loop the bugs.** A 60-second bug rodeo in 3D for the arrow keys.
 
-![The title screen: KILO holds a plasma lasso round three bugs while a huge horned bug glares over his shoulder](screenshots/1-title.jpg)
+![The title screen: KILO runs in fright, his plasma lasso round three bugs, while a huge horned bug glares over his shoulder](screenshots/1-title.jpg)
 
 KILO, a small robot, draws a line of plasma wherever he goes. Cross your own line and the loop shuts: everything inside is caught, and the more you catch at once, the more each one pays. BULL BUG is after him. Let him charge, step aside, and he frightens the bugs into one bunch and knocks himself silly on the rim. That is the moment: loop the bunch, loop the bull. Three ropes tame him, and you ride him to the bell.
 
-![BULL BUG charges past KILO, who has a bunch of bugs almost inside his loop](screenshots/2-play.jpg)
+![KILO has just closed his loop round eight bugs for double points, while BULL BUG lies dizzy after a missed charge](screenshots/2-play.jpg)
 
 ## Who is on the floor
 

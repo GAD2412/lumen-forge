@@ -5,10 +5,10 @@
   },
   {
     "name": "2-play.jpg",
-    "query": "?shot=play&seed=344&t=25.76&skill=regular"
+    "query": "?shot=play&seed=468&t=40.55&skill=regular"
   },
   {
     "name": "3-game-over.jpg",
-    "query": "?shot=over&seed=33&skill=novice"
+    "query": "?shot=over&seed=6&skill=expert"
   }
 ]
