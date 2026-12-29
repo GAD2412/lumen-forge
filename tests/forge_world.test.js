@@ -93,7 +93,7 @@ test('two different live conduits close through the star, and are worth more', (
   const w = quietWorld(); w.relays[0].live = w.relays[1].live = true;
   w.kilo.x = -0.5; w.kilo.z = -3; w.restartTrail(-0.5, -3); for (let i = 0; i < CONDUIT.group; i += 1) place(w, 'scarab', 1.6, -1.2);
   hold(w, [[1, 0, 0.5], [0, 1, 0.8]]);
-  assert.equal(w.stats.captured, 3); assert.equal(w.score, 300 * 2 * CONDUIT.power[2]);
+  assert.equal(w.stats.captured, 3); assert.equal(w.tally.captures, 300 * 2 * CONDUIT.power[2]);
   assert.deepEqual(seen(w, 'circuit')[0].via, [0, 1]);
 });
 test('going back and forth over a conduit with nothing in between earns nothing', () => {
