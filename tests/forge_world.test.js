@@ -86,14 +86,14 @@ test('crossing one live conduit twice closes a circuit through it; a dead one do
     hold(w, [[1, 0, 0.42]]); assert.equal(w.anchors.length, live ? 1 : 0); assert.equal(seen(w, 'anchor').length, live ? 1 : 0);
     hold(w, [[0, 1, 0.3], [-1, 0, 0.42]]);
     assert.equal(w.stats.captured, live ? 1 : 0); assert.equal(w.stats.living, live ? 1 : 0);
-    if (live) { assert.equal(w.score, 100 * CONDUIT.power[1]); assert.equal(w.anchors.length, 1, 'the closing crossing ties the next line'); }
+    if (live) { assert.equal(w.score, 100, 'the gold pays extra only for a group'); assert.equal(w.anchors.length, 1, 'the closing crossing ties the next line'); }
   }
 });
 test('two different live conduits close through the star, and are worth more', () => {
   const w = quietWorld(); w.relays[0].live = w.relays[1].live = true;
-  w.kilo.x = -0.5; w.kilo.z = -3; w.restartTrail(-0.5, -3); place(w, 'scarab', 1.6, -1.2);
+  w.kilo.x = -0.5; w.kilo.z = -3; w.restartTrail(-0.5, -3); for (let i = 0; i < CONDUIT.group; i += 1) place(w, 'scarab', 1.6, -1.2);
   hold(w, [[1, 0, 0.5], [0, 1, 0.8]]);
-  assert.equal(w.stats.captured, 1); assert.equal(w.score, 100 * CONDUIT.power[2]);
+  assert.equal(w.stats.captured, 3); assert.equal(w.score, 300 * 2 * CONDUIT.power[2]);
   assert.deepEqual(seen(w, 'circuit')[0].via, [0, 1]);
 });
 test('going back and forth over a conduit with nothing in between earns nothing', () => {

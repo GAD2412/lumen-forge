@@ -124,7 +124,7 @@ export class Autopilot {
       if (f.kind === 'wisp' && !openAt(f, t)) continue;
       caught += 1; base += FOES[f.kind].score;
     }
-    const { options } = world, power = options.power ? CONDUIT.power[tie.conduit === hit.conduit ? 1 : 2] : 1;
+    const { options } = world, power = options.power && caught >= CONDUIT.group ? CONDUIT.power[tie.conduit === hit.conduit ? 1 : 2] : 1;
     let gain = base * power * catchWorth(caught, world);
     const dormant = caught > 0 && options.feed ? world.relays.find((r) => !r.live) : null;
     if (dormant) gain += goals * 380 * Math.min(caught, RELAY.cells - dormant.cells);

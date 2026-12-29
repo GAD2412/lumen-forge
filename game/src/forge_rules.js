@@ -7,7 +7,7 @@ export const PHASES = [
   { name: 'AWAKENING', from: 10 },
   { name: 'FRACTURE', from: 21 },
   { name: 'STAR SURGE', from: 32 },
-  { name: 'ECLIPSE', from: 42 },
+  { name: 'ECLIPSE', from: 41 },
 ];
 
 export const ARENA_RADIUS = 8.7;
@@ -34,6 +34,7 @@ export const TRAIL = {
 export const CONDUIT = {
   hold: 7.5, // seconds the line lasts from an anchor on, in place of TRAIL.life
   power: [1, 1.5, 2], // points multiplier for a circuit closed by the trail alone, by one conduit, by two of them
+  group: 3, // the machines a loop has to hold before the gold pays extra
   refill: 3, // seconds a conduit is dark after it has lent a loop its side: the next one has to go another way
   reach: 3.8, // how near KILO has to be to a closing edge before the catch is previewed
 };
@@ -107,9 +108,8 @@ export const WISP = { open: 2.6, shut: 1.7, drift: 1.35 };
 export const MINE = { arm: 1.3, life: 15 };
 
 export const ECLIPSE = {
-  arrive: 42,
+  arrive: 41,
   overheat: 50, // from here on its core no longer closes by itself: the last seconds always leave a way to win
-  earliest: 36, // with all three relays back it is drawn out early, and there is more time to break it
   descend: 1.5,
   health: 6, // each live relay takes one as it lands
   loop: [2, 3], // what one loop round its open core tears off: drawn alone, or closed through the network

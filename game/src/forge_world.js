@@ -317,7 +317,7 @@ export class ForgeWorld {
     for (const id of via) this.spent[id] = this.time + CONDUIT.refill;
     if (living) { s.living += 1; s.bestLivingRun = Math.max(s.bestLivingRun, s.livingRun); }
     s.bestChain = Math.max(s.bestChain, this.chain);
-    const power = this.options.power ? CONDUIT.power[via.length] : 1;
+    const power = this.options.power && caught.length >= CONDUIT.group ? CONDUIT.power[via.length] : 1;
     const points = caught.length > 0 ? this.scoreCapture(caught, power) : 0;
     // A plain loop feeds the relay it goes round; a Living Circuit sends the light down the conduits to the nearest one.
     const relay = caught.length === 0 ? null : inside ?? (living && this.options.feed ? this.nearestDormant(at) : null);
@@ -468,8 +468,7 @@ export class ForgeWorld {
   // ---- the director: what arrives, when, and where -------------------------------------------------------------
 
   direct(dt) {
-    const guardianDue = this.relaysLive === 3 ? ECLIPSE.earliest : ECLIPSE.arrive;
-    if (!this.guardian && !this.guardianDown && this.time >= guardianDue) this.summonGuardian();
+    if (!this.guardian && !this.guardianDown && this.time >= ECLIPSE.arrive) this.summonGuardian();
     this.spawnClock -= dt;
     if (this.spawnClock > 0) return;
     const threat = this.foes.reduce((n, f) => n + FOES[f.kind].threat, 0);
