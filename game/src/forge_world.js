@@ -1,8 +1,8 @@
 // The whole 60-second game as pure rules: no rendering, no DOM, no clock of its own. Same seed + same input = same run.
-import { CHAIN, DIRECTOR, DOCK, ECLIPSE, FOES, GATE, HERD, PHASES, PLAYER, REWARD, RUN_SECONDS, SPAWN, TRAIL, groupFactor } from './forge_rules.js';
+import { BULL, CHAIN, DIRECTOR, DOCK, FOES, GATE, HERD, OLE, PHASES, PLAYER, REWARD, RIDE, RUN_SECONDS, SPAWN, TRAIL, groupFactor } from './forge_rules.js';
 import { closeLoop, crossSegments, encloses, findTrailCrossing, polygonArea } from './loop_geometry.js';
 import { crossGates, nearestOnGate, onGate } from './golden_gates.js';
-import { bare, bump, dangerous, inStrike, isBug, keepOnFloor, makeFoe, moveFoe, moveGuardian, moveHerds, perchPoint } from './foe_minds.js';
+import { bump, dizzy, keepOnFloor, makeBull, makeFoe, moveBull, moveFoe, moveHerds, stray } from './foe_minds.js';
 
 const STAR = { x: 0, z: 0 }, TAU = Math.PI * 2;
 
@@ -25,19 +25,17 @@ export class ForgeWorld {
     this.herds = [];
     this.docks = GATE.angles.map((a, index) => ({ index, x: Math.cos(a) * DOCK.orbit, z: Math.sin(a) * DOCK.orbit, cells: 0, live: false }));
     this.spent = [0, 0, 0]; // until when each gate is dark
-    this.turn = 0; this.spin = 0; // how far the gates have turned, and how fast they turn now
-    this.guardian = null;
-    this.guardianDown = false;
-    this.sweptAt = 0;
-    this.ignited = false;
+    this.bull = null;
+    this.laps = []; // where the last loops were
+    this.tamed = false; // he has been roped often enough: KILO rides him, and the star burns
+    this.oleUntil = 0; // a loop closed before this pays double
     this.chain = 1;
     this.chainClock = 0;
     this.score = 0;
     this.spawnClock = 2;
-    this.goldieIn = DIRECTOR.goldie[0];
     this.countdown = 10;
-    this.stats = { captured: 0, largest: 0, bestChain: 1, circuits: 0, golden: 0, gates: 0, hits: 0, firstCapture: null, byKind: {} };
-    this.tally = { captures: 0, gates: 0, guardian: 0, ignition: 0, survive: 0, flawless: 0 };
+    this.stats = { captured: 0, largest: 0, bestChain: 1, circuits: 0, golden: 0, gates: 0, ropes: 0, oles: 0, hits: 0, firstCapture: null };
+    this.tally = { captures: 0, gates: 0, rope: 0, tame: 0, survive: 0, flawless: 0 };
     this.addHerd(0, 5, 3, SPAWN.warp, SPAWN.doze);
     this.pushTrailPoint(this.kilo.x, this.kilo.z);
   }
@@ -55,12 +53,11 @@ export class ForgeWorld {
   /** The gates that stand on the floor, and the ones of them that can close a loop right now. */
   get gatesUp() { return this.docks.filter((d) => d.live).map((d) => d.index); }
   get gates() { return this.gatesUp.filter((i) => this.time >= this.spent[i]); }
-  get overdrive() { return this.time >= ECLIPSE.overheat; }
-  get ignitable() { return this.guardianDown && !this.ignited; }
+  get finale() { return this.phase === PHASES.length - 1; }
   /** Unhurt to the end, and not by hiding: KILO has to have raised at least one gate. */
   get flawless() { return this.survived && this.stats.hits === 0 && this.stats.gates > 0; }
-  /** Three ways a run ends: 'won' with the star burning, 'survived' with it dark, 'looped' when KILO is out. */
-  get outcome() { return !this.over ? null : this.ignited ? 'won' : this.survived ? 'survived' : 'looped'; }
+  /** Three ways a run ends: 'won' on the back of the bull, 'survived' without him, 'trampled' when KILO is out. */
+  get outcome() { return !this.over ? null : this.tamed ? 'won' : this.survived ? 'survived' : 'trampled'; }
   get survived() { return this.over && this.kilo.integrity > 0; }
 
   /** Advance one fixed step with the held direction (ix, iz), each -1, 0 or 1. */
@@ -68,15 +65,13 @@ export class ForgeWorld {
     if (this.over) return;
     this.time += dt;
     this.advancePhase();
-    this.spin += ((this.overdrive ? GATE.spin : 0) - this.spin) * (1 - Math.exp(-dt * 1.5));
-    this.turn += this.spin * dt;
     this.moveKilo(dt, ix, iz);
     this.direct(dt);
     moveHerds(this, dt);
     for (const foe of this.foes) moveFoe(this, foe, dt);
-    this.foes = this.foes.filter((f) => !f.gone && !(f.kind === 'goldie' && f.age > DIRECTOR.stay));
+    this.foes = this.foes.filter((f) => !f.gone);
     this.herds = this.herds.filter((h) => this.foes.some((f) => f.herd === h));
-    if (this.guardian) { moveGuardian(this, dt); this.sweepGuardian(); }
+    if (this.bull) moveBull(this, dt);
     this.checkHarm();
     if (this.chainClock > 0) {
       this.chainClock -= dt;
@@ -89,7 +84,8 @@ export class ForgeWorld {
     const next = PHASES[this.phase + 1];
     if (next && this.time >= next.from) {
       this.phase += 1; this.emit('phase', { index: this.phase, name: next.name });
-      if (this.overdrive) for (const d of this.docks) if (!d.live) this.raise(d, true); // the forge throws everything it has into the last ten seconds
+      if (this.finale && this.bull) this.bull.ropes = Math.min(this.bull.ropes, BULL.tired);
+      if (this.finale) for (const d of this.docks) if (!d.live) this.raise(d, true); // the last ten seconds always leave gold to run him into
     }
     const left = Math.ceil(RUN_SECONDS - this.time);
     if (left <= this.countdown && left > 0) { this.countdown = left - 1; this.emit('tick', { left }); }
@@ -101,8 +97,9 @@ export class ForgeWorld {
     const k = this.kilo;
     const m = Math.hypot(ix, iz) || 1;
     const ease = 1 - Math.exp(-dt / PLAYER.response);
-    k.vx += ((ix / m) * PLAYER.speed - k.vx) * ease;
-    k.vz += ((iz / m) * PLAYER.speed - k.vz) * ease;
+    const speed = PLAYER.speed * (this.tamed ? RIDE.speed : 1);
+    k.vx += ((ix / m) * speed - k.vx) * ease;
+    k.vz += ((iz / m) * speed - k.vz) * ease;
     const from = { x: k.x, z: k.z };
     k.x += k.vx * dt; k.z += k.vz * dt;
     keepOnFloor(this, k, dt);
@@ -167,8 +164,8 @@ export class ForgeWorld {
     }
   }
 
-  /** Where a tie is now: it slides with its gate when the gates turn. */
-  tieAt(anchor) { return onGate(anchor.gate, anchor.along, this.turn); }
+  /** Where a tie is on the floor. */
+  tieAt(anchor) { return onGate(anchor.gate, anchor.along); }
 
   /** What coming back to the gate at `hit` closes: along the line from the earlier crossing, then back along the gate. */
   goldRegion(anchor, hit) {
@@ -192,7 +189,7 @@ export class ForgeWorld {
   }
 
   flyThrough(from, to) {
-    const hit = crossGates(this.gates, from, to, this.turn);
+    const hit = crossGates(this.gates, from, to);
     if (!hit) return;
     const region = this.bestRegion(hit);
     if (region && this.completeCircuit(region.poly, hit, hit.gate)) this.restartTrail(hit.x, hit.z);
@@ -203,7 +200,7 @@ export class ForgeWorld {
   }
 
   /**
-   * What KILO would catch by going straight to the best closing edge near him: {x, z, held, guardian, star, gate, poly}, or null.
+   * What KILO would catch by going straight to the best closing edge near him: {x, z, held, bull, gate, poly}, or null.
    * It asks the same geometry as the real closing, so what it marks is what a clean finish takes.
    */
   preview() {
@@ -213,14 +210,14 @@ export class ForgeWorld {
       if (d < reach) spots.push({ d, x: trail[i].x, z: trail[i].z, gate: -1, poly: () => [...trail.slice(i), k] });
     }
     if (this.anchors.length > 0) for (const id of this.gates) {
-      const p = nearestOnGate(id, k.x, k.z, this.turn), region = p.d < reach && p.d > 0.05 ? this.bestRegion(p) : null;
+      const p = nearestOnGate(id, k.x, k.z), region = p.d < reach && p.d > 0.05 ? this.bestRegion(p) : null;
       if (region) spots.push({ d: p.d, x: p.x, z: p.z, gate: id, poly: () => region.poly });
     }
     let best = null;
     for (const s of spots) {
       const poly = s.poly(), caught = this.foes.filter((f) => this.capturable(f) && encloses(poly, f.x, f.z, 0));
-      const g = this.guardian, guardian = Boolean(g && bare(g) && encloses(poly, g.x, g.z, 0)), star = this.ignitable && encloses(poly, STAR.x, STAR.z, 0), worth = caught.length + (guardian ? 6 : 0) + (star ? 9 : 0) - s.d * 0.25;
-      if ((caught.length > 0 || guardian || star) && polygonArea(poly) >= TRAIL.minArea && (best === null || worth > best.worth)) best = { x: s.x, z: s.z, held: caught.map((f) => f.id), guardian, star, gate: s.gate, poly, worth };
+      const bull = dizzy(this.bull) && encloses(poly, this.bull.x, this.bull.z, 0), worth = caught.length + (bull ? 6 : 0) - s.d * 0.25;
+      if ((caught.length > 0 || bull) && polygonArea(poly) >= TRAIL.minArea && !encloses(poly, STAR.x, STAR.z, 0) && (best === null || worth > best.worth)) best = { x: s.x, z: s.z, held: caught.map((f) => f.id), bull, gate: s.gate, poly, worth };
     }
     return best;
   }
@@ -232,10 +229,7 @@ export class ForgeWorld {
   /** How much a region holds that closing it would act on. */
   worth(poly) {
     let n = this.foes.reduce((sum, f) => sum + (this.capturable(f) && encloses(poly, f.x, f.z, f.radius * 0.45) ? 1 : 0), 0);
-    const g = this.guardian;
-    if (g && bare(g) && encloses(poly, g.x, g.z, 0.2)) n += 6;
-    if (this.ignitable && encloses(poly, STAR.x, STAR.z, 0)) n += 9;
-    return n;
+    return n + (dizzy(this.bull) && encloses(poly, this.bull.x, this.bull.z, 0.2) ? 6 : 0);
   }
 
   /** Close a region; `gate` is the golden gate that is its last side, or -1. False when there was nothing in it to act on. */
@@ -243,29 +237,32 @@ export class ForgeWorld {
     if (polygonArea(poly) < TRAIL.minArea) return false;
     const holds = (body, slack) => encloses(poly, body.x, body.z, slack);
     const caught = this.foes.filter((f) => this.capturable(f) && holds(f, f.radius * 0.45));
-    const g = this.guardian;
-    const guardianHeld = g && g.state !== 'arrive' && holds(g, 0.2), guardianHit = guardianHeld && bare(g) && g.recoil <= 0;
-    const igniting = this.ignitable && holds(STAR, 0);
-    if (guardianHeld && !guardianHit) this.emit('deflect', { x: g.x, z: g.z });
-    if (caught.length === 0 && !guardianHit && !igniting) return false;
+    const b = this.bull, round = dizzy(b) && holds(b, 0.2), roped = round && !this.looped(b);
+    this.laps = this.laps.filter((l) => this.time - l.time < BULL.recall); this.laps.push({ poly, time: this.time });
+    if (round && !roped) this.emit('sameLoop', { x: b.x, z: b.z });
+    if (caught.length === 0 && !roped) return false;
+    if (holds(STAR, 0)) { this.emit('starLoop', { x: at.x, z: at.z }); return false; } // the dark star drinks the light of a line drawn round it: laps of the forge pay nothing
     for (const f of caught) f.gone = true;
-    const s = this.stats, golden = gate >= 0, power = golden ? GATE.power : 1;
+    const s = this.stats, golden = gate >= 0, ole = this.time < this.oleUntil, power = (golden ? GATE.power : 1) * (ole ? OLE.power : 1);
+    this.oleUntil = 0;
     s.circuits += 1;
     if (golden) s.golden += 1;
-    if (golden) this.spent[gate] = this.time + (this.overdrive ? 0.5 : 1) * GATE.refill;
+    if (golden) this.spent[gate] = this.time + GATE.refill;
     s.bestChain = Math.max(s.bestChain, this.chain);
     const points = caught.length > 0 ? this.scoreCapture(caught, power) : 0;
     const dock = caught.length > 0 ? this.nearestDormant(at) : null; // every catch powers the next gate
     this.emit('circuit', {
-      poly, x: at.x, z: at.z, gate, power, points, chain: this.chain, dock: dock ? dock.index : -1,
+      poly, x: at.x, z: at.z, gate, ole, power, points, chain: this.chain, dock: dock ? dock.index : -1,
       caught: caught.map((f) => ({ id: f.id, kind: f.kind, x: f.x, z: f.z })), area: polygonArea(poly),
     });
     this.extendChain(caught.length > 0 && caught.length < CHAIN.raise ? 0 : 1);
     if (dock) this.feed(dock, caught.length);
-    if (guardianHit) this.hurtGuardian(ECLIPSE.loop[golden ? 1 : 0], 'loop');
-    if (igniting) this.igniteStar();
+    if (roped) this.rope(golden ? BULL.gold : 1);
     return true;
   }
+
+  /** Whether KILO closed two loops on this very spot just now, bugs or no bugs: laps run blind in one place do not fool the bull. */
+  looped({ x, z }) { return this.laps.filter((l) => this.time - l.time > 1 && encloses(l.poly, x, z, 0)).length > 1; }
 
   nearestDormant(at) {
     let best = null;
@@ -275,14 +272,13 @@ export class ForgeWorld {
 
   scoreCapture(caught, power = 1) {
     const base = caught.reduce((n, f) => n + FOES[f.kind].score, 0);
-    const points = Math.round(base * groupFactor(caught.length) * this.chain * power) * (this.ignited || this.overdrive ? 2 : 1);
+    const points = Math.round(base * groupFactor(caught.length) * this.chain * power) * (this.tamed ? 2 : 1);
     this.score += points;
     this.tally.captures += points;
     const s = this.stats;
     s.captured += caught.length;
     s.largest = Math.max(s.largest, caught.length);
     if (s.firstCapture === null) s.firstCapture = this.time;
-    for (const f of caught) s.byKind[f.kind] = (s.byKind[f.kind] ?? 0) + 1;
     return points;
   }
 
@@ -313,15 +309,13 @@ export class ForgeWorld {
     if (next) this.feed(next, Math.min(more, GATE.cells - 1)); // one loop raises one gate
   }
 
-  /** `free`: OVERDRIVE raised it, so it pays nothing. */
+  /** `free`: the last phase raised it, so it pays nothing. */
   raise(dock, free = false) {
     dock.live = true; dock.cells = GATE.cells;
     this.emit('gate', { index: dock.index, x: dock.x, z: dock.z, up: this.powered, free });
     if (!free) { this.stats.gates += 1; this.award('gates', REWARD.gate, { x: dock.x, z: dock.z }); }
-    this.kilo.integrity = Math.min(PLAYER.integrity, this.kilo.integrity + (free ? 0 : 1)); // a gate mends one segment
-    const p = onGate(dock.index, 4.2, this.turn);
+    const p = onGate(dock.index, 4.2);
     this.shove(p.x, p.z, 3.4, GATE.pulse, GATE.stun);
-    if (this.guardian && this.guardian.state !== 'arrive' && !free) this.hurtGuardian(1, 'gate');
   }
 
   /** Push every creature near (x, z) outward and stun it: a stunned one is harmless and easy to circle. */
@@ -332,60 +326,41 @@ export class ForgeWorld {
       if (d > reach) continue;
       const k = force * (1 - (d / reach) * 0.65);
       f.vx = (dx / d) * k; f.vz = (dz / d) * k;
-      f.stun = Math.max(f.stun, stun); f.state = 'roam'; f.clock = 0;
+      f.stun = Math.max(f.stun, stun);
     }
   }
 
-  /** In OVERDRIVE the gates turn, and one that sweeps into ECLIPSE tears at it. Only a loop can finish it. */
-  sweepGuardian() {
-    const g = this.guardian;
-    if (!g || !this.overdrive || g.state === 'arrive' || this.time < this.sweptAt || g.health <= 1) return;
-    const hit = this.gatesUp.some((id) => { const p = onGate(id, 1, this.turn); return g.x * p.x + g.z * p.z > 0 && Math.abs(g.z * p.x - g.x * p.z) < ECLIPSE.radius * 0.8; });
-    if (!hit) return;
-    this.sweptAt = this.time + ECLIPSE.sweep;
-    this.hurtGuardian(1, 'sweep');
+  // ---- the bull ------------------------------------------------------------------------------------------------
+
+  /** KILO let the charge pass within a hair of him. */
+  ole(b) {
+    this.stats.oles += 1; this.oleUntil = this.time + OLE.window;
+    this.emit('ole', { x: this.kilo.x, z: this.kilo.z, bx: b.x, bz: b.z });
   }
 
-  /** `by`: 'loop', 'network' as it lands, 'gate' as one rises, or 'sweep'. */
-  hurtGuardian(amount, by) {
-    const g = this.guardian;
-    if (!g) return; // the same loop can raise a gate whose strike already broke it
-    g.health = Math.max(0, g.health - amount);
-    g.recoil = ECLIPSE.recoil;
-    this.emit('guardianHit', { x: g.x, z: g.z, health: g.health, amount, by });
-    if (g.health > 0) { if (by === 'loop') g.slip = ECLIPSE.slip; return; }
-    this.guardian = null;
-    this.guardianDown = true;
-    this.emit('guardianDown', { x: g.x, z: g.z });
-    this.award('guardian', REWARD.guardian, { x: g.x, z: g.z });
-    this.shove(g.x, g.z, 14, 6, 2);
+  /** A loop round him while he is dizzy. The last one tames him. */
+  rope(n) {
+    const b = this.bull; b.ropes = Math.max(0, b.ropes - n); this.stats.ropes += n;
+    this.emit('roped', { x: b.x, z: b.z, left: b.ropes, n });
+    this.award('rope', REWARD.rope * n, { x: b.x, z: b.z });
+    if (b.ropes > 0) { b.state = 'shake'; b.clock = 0; b.gate = false; return; }
+    this.bull = null; this.tamed = true; this.spawnClock = 0.9;
+    this.emit('tamed', { x: b.x, z: b.z });
+    this.award('tame', REWARD.tame, { x: b.x, z: b.z });
   }
 
-  igniteStar() {
-    this.ignited = true;
-    let swept = 0;
-    for (const f of this.foes) {
-      if (f.gone) continue;
-      swept += FOES[f.kind].score; this.stats.captured += 1;
-      f.gone = true;
-    }
-    this.score += swept;
-    this.tally.captures += swept;
-    this.emit('ignite', { x: 0, z: 0 });
-    this.award('ignition', REWARD.ignition, { x: 0, z: 0 });
-    this.spawnClock = 0.9;
+  /** On his back KILO needs no line: he catches every bug he runs into. */
+  trample(foe) {
+    foe.gone = true; const points = this.scoreCapture([foe]); this.chainClock = CHAIN.window;
+    this.emit('trample', { id: foe.id, x: foe.x, z: foe.z, points });
   }
 
   // ---- danger --------------------------------------------------------------------------------------------------
 
   checkHarm() {
-    const k = this.kilo, near = (f) => Math.hypot(f.x - k.x, f.z - k.z) < (f.radius + k.radius) * PLAYER.graze;
-    for (const f of this.foes) if (!f.gone && f.age >= SPAWN.warp && !dangerous(f) && near(f)) bump(this, f);
-    if (k.mercy > 0 || this.ignited) return; // the star tames everything: a run that is won cannot be lost
-    const g = this.guardian;
-    let source = this.foes.find((f) => !f.gone && dangerous(f) && near(f)) ?? null;
-    if (!source && g && g.state !== 'arrive' && inStrike(g, k.x, k.z, k.radius)) source = g;
-    if (source) this.hurtKilo(source);
+    const k = this.kilo, b = this.bull, reach = (body) => (body.radius + k.radius) * PLAYER.graze;
+    for (const f of this.foes) if (!f.gone && f.age >= SPAWN.warp && Math.hypot(f.x - k.x, f.z - k.z) < reach(f) * (this.tamed ? 1.5 : 1)) { if (this.tamed) this.trample(f); else bump(this, f); }
+    if (k.mercy <= 0 && b && b.state === 'charge' && Math.hypot(b.x - k.x, b.z - k.z) < reach(b)) { b.hit = true; this.hurtKilo(b); }
   }
 
   hurtKilo(source) {
@@ -407,69 +382,57 @@ export class ForgeWorld {
       this.award('survive', REWARD.survive, { x: this.kilo.x, z: this.kilo.z });
       if (this.flawless) this.award('flawless', REWARD.flawless, { x: this.kilo.x, z: this.kilo.z });
     }
-    this.emit('over', { survived, ignited: this.ignited });
+    this.emit('over', { survived, tamed: this.tamed });
   }
 
   // ---- the director: what arrives, when, and where -------------------------------------------------------------
 
   direct(dt) {
-    if (!this.guardian && !this.guardianDown && this.time >= ECLIPSE.arrive) this.summonGuardian();
-    if (!this.ignited && (this.goldieIn -= dt) <= 0) { this.goldieIn = DIRECTOR.goldie[1]; const p = this.findSpawn(); this.addHerd(p.x, p.z, 1, 0, 0, 'goldie'); }
+    if (!this.bull && !this.tamed && this.time >= BULL.arrive) { this.bull = makeBull(this); for (const f of this.foes) stray(this, f); this.emit('bull', { x: this.bull.x, z: this.bull.z }); }
     this.spawnClock -= dt;
     if (this.spawnClock > 0) return;
-    const { bugs, clock, stingers, herd, ignited } = DIRECTOR, count = (test) => this.foes.reduce((n, f) => n + (test(f) ? 1 : 0), 0);
-    this.spawnClock = this.ignited ? ignited.clock : clock[this.phase];
-    if (!this.ignited && count((f) => !isBug(f)) < stingers[this.phase] && this.random() < 0.6) {
-      const p = this.findSpawn(1); this.foes.push(makeFoe(this, 'stinger', p.x, p.z)); this.emit('spawn', { x: p.x, z: p.z, kind: 'stinger' }); return;
-    }
-    const room = (this.ignited ? ignited.bugs : bugs[this.phase]) - count(isBug);
+    const { bugs, clock, herd, tamed } = DIRECTOR;
+    this.spawnClock = this.tamed ? tamed.clock : clock[this.phase];
+    const room = (this.tamed ? tamed.bugs : bugs[this.phase]) - this.foes.length;
     if (room < 3) return;
     const p = this.findSpawn();
     this.addHerd(p.x, p.z, Math.min(room, 3 + Math.floor(this.random() * (herd[this.phase] - 2))), 0);
   }
 
-  summonGuardian() {
-    const k = this.kilo, spots = ECLIPSE.perches.map((_, i) => perchPoint(i));
-    const perch = Math.hypot(spots[0].x - k.x, spots[0].z - k.z) > Math.hypot(spots[1].x - k.x, spots[1].z - k.z) ? 0 : 1, { x, z } = spots[perch];
-    this.guardian = { kind: 'eclipse', x, z, perch, radius: ECLIPSE.radius, health: ECLIPSE.health, state: 'arrive', clock: 0, age: 0, recoil: 0, slip: 0, attacks: 0, attack: 'lance', marks: [] };
-    this.emit('guardian', { x, z });
-    this.shove(x, z, 3.6, 7, 1);
-  }
-
   /** A place for something new: on the floor, clear of KILO, his path ahead, the docks and other creatures. */
-  findSpawn(room = 0) {
+  findSpawn() {
     const k = this.kilo;
     let best = null, bestScore = -Infinity;
     for (let i = 0; i < 14; i += 1) {
       const a = this.random() * TAU, d = 4.2 + this.random() * 2.4, x = Math.cos(a) * d, z = Math.sin(a) * d;
       const gap = Math.min(Math.hypot(x - k.x, z - k.z), Math.hypot(x - k.x - k.vx * 0.6, z - k.z - k.vz * 0.6));
-      if (gap < SPAWN.clearance + room) continue;
+      if (gap < SPAWN.clearance) continue;
       let score = -Math.abs(gap - 6.5) * 0.4;
       for (const r of this.docks) if (Math.hypot(x - r.x, z - r.z) < 2.2) score -= 9;
       for (const f of this.foes) if (Math.hypot(x - f.x, z - f.z) < 3) score -= 1.8;
-      if (this.guardian && Math.hypot(x - this.guardian.x, z - this.guardian.z) < 3.4) score -= 9;
+      if (this.bull && Math.hypot(x - this.bull.x, z - this.bull.z) < 3) score -= 9;
       if (score > bestScore) { bestScore = score; best = { x, z }; }
     }
     return best ?? { x: -k.x * 0.8, z: -k.z * 0.8 };
   }
 
-  addHerd(x, z, size, age, stun = 0, kind = 'scarab') {
+  addHerd(x, z, size, age, stun = 0) {
     const spread = size === 1 ? 0 : HERD.gap * (0.42 + size * 0.09), herd = { x, z, tx: x, tz: z, wait: 1.6, spread };
     this.herds.push(herd);
     for (let i = 0; i < size; i += 1) {
       const a = (i / size) * TAU;
-      this.foes.push(makeFoe(this, kind, x + Math.cos(a) * spread, z + Math.sin(a) * spread, { herd, slot: i / size, age, stun }));
+      this.foes.push(makeFoe(this, 'scarab', x + Math.cos(a) * spread, z + Math.sin(a) * spread, { herd, slot: i / size, age, stun }));
+      if (this.phase > 0) stray(this, this.foes[this.foes.length - 1]);
     }
-    this.emit('spawn', { x, z, kind });
+    this.emit('spawn', { x, z });
   }
 
   /** The numbers the results screen shows: all of them recorded during the run, none invented. */
   report() {
     const s = this.stats;
     return {
-      score: this.score, time: this.time, survived: this.survived, outcome: this.outcome, ignited: this.ignited, guardianDown: this.guardianDown,
+      score: this.score, time: this.time, survived: this.survived, outcome: this.outcome, tamed: this.tamed, ropes: Math.min(BULL.ropes, s.ropes), oles: s.oles,
       captured: s.captured, largest: s.largest, bestChain: s.bestChain, gates: s.gates, hits: s.hits, tally: { ...this.tally },
-      goals: { gates: s.gates === 3, guardian: this.guardianDown, ignite: this.ignited },
     };
   }
 }

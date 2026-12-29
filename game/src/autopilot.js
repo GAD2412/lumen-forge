@@ -1,8 +1,8 @@
 // A pilot that plays by the same rules as a person: it only holds arrow directions. Tests use it to look for exploits
 // and unfair moments, and the ?shot= scenes use it so every screenshot is a real run.
 // It imagines flying each circle worth drawing, counts who would be inside and who would be in the way, and flies the best.
-import { ARENA_RADIUS, CHAIN, ECLIPSE, FOES, GATE, PLAYER, SPAWN, STINGER, TRAIL, groupFactor } from './forge_rules.js';
-import { bare, dangerous } from './foe_minds.js';
+import { ARENA_RADIUS, BULL, CHAIN, FOES, GATE, OLE, PLAYER, TRAIL, groupFactor } from './forge_rules.js';
+import { dizzy, lasts } from './foe_minds.js';
 import { insidePolygon } from './loop_geometry.js';
 import { crossGates } from './golden_gates.js';
 
@@ -53,10 +53,10 @@ export class Autopilot {
   }
 
   choose(world) {
-    const spots = [{ x: 0, z: 0 }], g = world.guardian;
+    const spots = [], b = world.bull;
     for (const f of world.foes) spots.push({ x: f.x + f.vx * 0.5, z: f.z + f.vz * 0.5 });
     for (const h of world.herds) spots.push({ x: h.x, z: h.z });
-    if (g) spots.push({ x: g.x, z: g.z });
+    if (dizzy(b)) spots.push({ x: b.x, z: b.z });
     let best = null;
     const consider = (plan) => {
       if (Math.hypot(plan.x, plan.z) + plan.radius > ARENA_RADIUS - 0.9) return;
@@ -73,7 +73,7 @@ export class Autopilot {
   imagine(world, plan) {
     const dt = 0.07;
     const k = { x: world.kilo.x, z: world.kilo.z };
-    const g = world.guardian;
+    const b = world.bull, sum = (BULL.radius + PLAYER.radius) * PLAYER.graze;
     let turned = plan.turned, angle = Math.atan2(k.z - plan.z, k.x - plan.x), t = 0, risk = 0, early = -Infinity;
     const gates = this.skill.gold ? world.gates : [], path = [], ties = world.anchors.map((a) => ({ ...world.tieAt(a), gate: a.gate, s: a.s, at: -1 }));
     while (turned < TAU * 1.02 && t < 4.2) {
@@ -82,7 +82,7 @@ export class Autopilot {
       k.x += h.x * PLAYER.speed * dt; k.z += h.z * PLAYER.speed * dt;
       t += dt;
       path.push({ x: k.x, z: k.z });
-      const hit = gates.length > 0 && crossGates(gates, from, k, world.turn + world.spin * t);
+      const hit = gates.length > 0 && crossGates(gates, from, k);
       if (hit) {
         for (const tie of ties) if (tie.gate === hit.gate && (tie.at < 0 || (path.length - tie.at) * dt * PLAYER.speed > GATE.apart)) early = Math.max(early, (this.region(world, tie, path, hit, t) - risk * this.skill.fear) / (t + 0.4));
         ties.push({ gate: hit.gate, x: k.x, z: k.z, at: path.length - 1 });
@@ -91,17 +91,11 @@ export class Autopilot {
       if (Math.hypot(k.x - plan.x, k.z - plan.z) < plan.radius * 1.4) turned = Math.max(0, turned + wrap(a - angle) * plan.spin);
       angle = a;
       const soon = Math.max(0.25, 1 - t * 0.3);
-      for (const f of world.foes) {
-        if (f.kind !== 'stinger' || f.stun > t || f.state === 'rest' || f.age + t < SPAWN.warp) continue;
-        const glide = f.state === 'dash' ? Math.min(t, STINGER.dashTime - f.clock) : Math.min(t, 0.9);
-        const d = Math.hypot(f.x + f.vx * glide - k.x, f.z + f.vz * glide - k.z) - (f.radius + PLAYER.radius) * PLAYER.graze;
-        if (d < 0.45) risk += soon * (0.45 - d) * 260;
-      }
-      if (g) {
-        if (Math.hypot(g.x - k.x, g.z - k.z) < ECLIPSE.radius + 0.8) risk += soon * 40; // solid, so a detour and not a wound
-        const strikeIn = g.state === 'charge' ? ECLIPSE.telegraph - g.clock : g.state === 'strike' ? 0 : 9;
-        if (t > strikeIn - 0.1 && t < strikeIn + ECLIPSE.strike + 0.1 && underMark(g, k)) risk += 160;
-      }
+      if (b && (b.state === 'aim' || b.state === 'charge')) { // where he will be on his line by then
+        const go = b.state === 'aim' ? lasts(world, b) - b.clock : 0, run = Math.max(0, t - go) * BULL.charge, sx = Math.sin(b.aim), sz = Math.cos(b.aim);
+        const d = t < go ? 9 : Math.hypot(b.x + sx * run - k.x, b.z + sz * run - k.z) - sum;
+        if (d < 0.6 && run < 14) risk += soon * (0.6 - d) * 400;
+      } else if (b && Math.hypot(b.x - k.x, b.z - k.z) < BULL.radius + 0.6) risk += soon * 40; // solid, so a detour and not a wound
     }
     if (t > TRAIL.life) return -risk;
     return Math.max(early, (this.gain(world, plan, t) - risk * this.skill.fear) / (t + 0.4));
@@ -121,32 +115,25 @@ export class Autopilot {
 
   /** The worth of a region that holds what `inside` says, `t` seconds from now. */
   value(world, inside, t, power) {
-    const { goals } = this.skill, g = world.guardian;
+    const { goals } = this.skill, b = world.bull;
     let caught = 0, base = 0;
     for (const f of world.foes) if (inside(drift(f, t))) { caught += 1; base += FOES[f.kind].score; }
     let gain = base * power * groupFactor(caught) * Math.sqrt(world.chain) * (caught >= CHAIN.raise ? 1.25 : 1); // only a real group raises the combo
     const dormant = caught > 0 ? world.docks.find((d) => !d.live) : null;
     if (dormant) gain += goals * 300 * Math.min(caught, GATE.cells - dormant.cells);
-    if (g && inside(g)) { if (bare(g) && (g.hot || t < ECLIPSE.open - g.clock)) gain += goals * 1500 * power; else if (g.state === 'strike' || (g.state === 'charge' && t > ECLIPSE.telegraph - g.clock + ECLIPSE.strike)) gain += goals * 1000; }
-    if (world.ignitable && inside({ x: 0, z: 0 })) gain += 6000;
+    if (dizzy(b) && t < lasts(world, b) - b.clock && inside(b)) gain += goals * 1500 * power;
+    if (world.time + t < world.oleUntil) gain *= OLE.power;
     return gain;
   }
 
   /** Last-moment reflex on top of the plan. */
   avoid(world, want) {
-    const k = world.kilo, g = world.guardian;
-    const push = (x, z, power) => { const m = Math.hypot(x, z) || 1; want.x += (x / m) * power * this.skill.fear; want.z += (z / m) * power * this.skill.fear; };
-    for (const f of world.foes) {
-      if (!dangerous(f)) continue;
-      const ax = k.x + k.vx * 0.1 - f.x - f.vx * 0.12, az = k.z + k.vz * 0.1 - f.z - f.vz * 0.12, a = Math.hypot(ax, az);
-      const reach = f.radius + 1.15;
-      if (a < reach) push(ax, az, 2.4 * (1 - a / reach));
-    }
-    if (!g || g.state !== 'charge' || g.clock < ECLIPSE.telegraph - 0.55 || !underMark(g, k)) return;
-    if (g.attack === 'ember') {
-      const m = g.marks.reduce((b, c) => (Math.hypot(c.x - k.x, c.z - k.z) < Math.hypot(b.x - k.x, b.z - k.z) ? c : b));
-      push(k.x - m.x, k.z - m.z, 2);
-    } else push(g.z - k.z, k.x - g.x, 2);
+    const k = world.kilo, b = world.bull;
+    if (!b || !(b.state === 'charge' || (b.state === 'aim' && b.clock > lasts(world, b) * BULL.lock))) return;
+    const sx = Math.sin(b.aim), sz = Math.cos(b.aim), dx = k.x - b.x, dz = k.z - b.z, ahead = dx * sx + dz * sz, side = dx * sz - dz * sx;
+    if (ahead < 0 || Math.abs(side) > BULL.radius + 1) return;
+    const out = side < 0 ? -1 : 1, power = 2.4 * (1 - Math.abs(side) / (BULL.radius + 1.6));
+    want.x += sz * out * power * this.skill.fear; want.z -= sx * out * power * this.skill.fear;
   }
 }
 
@@ -160,14 +147,6 @@ function heading(k, p) {
 
 /** Where a bug will be `t` seconds from now: it runs on for a moment, then stops. */
 function drift(f, t) { const glide = Math.min(t, 1.2) * 0.7; return { x: f.x + f.vx * glide, z: f.z + f.vz * glide }; }
-
-function underMark(g, k) {
-  if (g.attack === 'ember') return g.marks.some((m) => Math.hypot(m.x - k.x, m.z - k.z) < ECLIPSE.emberRadius + 0.5);
-  return g.marks.some((m) => {
-    const dx = k.x - m.x, dz = k.z - m.z, sx = Math.sin(m.angle), sz = Math.cos(m.angle);
-    return dx * sx + dz * sz > 0 && Math.abs(dx * sz - dz * sx) < ECLIPSE.lanceWidth / 2 + 0.6;
-  });
-}
 
 function wrap(a) {
   let d = a % TAU;

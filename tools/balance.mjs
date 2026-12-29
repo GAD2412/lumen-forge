@@ -19,12 +19,16 @@ export const PILOTS = {
   mid: () => ({ decide: (w) => orbit(w, 4.6) }),
   lap: () => ({ decide: (w) => orbit(w, 5) }),
   wide: () => ({ decide: (w) => orbit(w, 5.4) }),
+  // The same rectangle again and again, blind: this is what broke V5.
+  ...Object.fromEntries([[0.4, 0.4], [0.5, 0.5], [0.6, 0.9], [0.7, 0.7], [0.8, 0.8], [0.9, 0.6], [0.9, 0.9], [1, 1], [1.1, 0.8], [1.2, 1.2]].map(([a, b]) => [`box${a * 10}x${b * 10}`, () => box(a, b)])),
   spin: () => { let t = 0; return { decide: (w, dt) => { t += dt; const a = Math.round((t * 7.8 / 2.4) / (Math.PI / 4)) * (Math.PI / 4); return { x: Math.round(Math.cos(a)), z: Math.round(Math.sin(a)) }; } }; },
   mash: (seed) => { let s = seed, t = 0, d = { x: 0, z: 0 }; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); return { decide: (w, dt) => { if ((t -= dt) <= 0) { t = 0.15 + r() * 0.4; d = { x: Math.floor(r() * 3) - 1, z: Math.floor(r() * 3) - 1 }; } return d; } }; },
   novice: (seed) => new Autopilot(SKILL.novice, seed),
   regular: (seed) => new Autopilot(SKILL.regular, seed),
   expert: (seed) => new Autopilot(SKILL.expert, seed),
 };
+
+function box(a, b) { let t = 0; return { decide: (w, dt) => { const p = t % (2 * (a + b)); t += dt; return p < a ? { x: 1, z: 0 } : p < a + b ? { x: 0, z: 1 } : p < 2 * a + b ? { x: -1, z: 0 } : { x: 0, z: -1 }; } }; }
 
 function orbit(world, radius) {
   const { x, z } = world.kilo, d = Math.hypot(x, z) || 1, pull = (radius - d) * 0.8;
@@ -55,7 +59,7 @@ function row(name, make) {
     style: name, 'score p10': pct(get((w) => w.score), 0.1), p50: pct(get((w) => w.score), 0.5), p90: pct(get((w) => w.score), 0.9),
     secs: mean(get((w) => w.time)).toFixed(0), survive: share((w) => w.survived), hits: mean(get((w) => w.stats.hits)).toFixed(1),
     first: firsts.length ? pct(firsts, 0.5).toFixed(1) : '-', caught: mean(get((w) => w.stats.captured)).toFixed(0), chain: mean(get((w) => w.stats.bestChain)).toFixed(1),
-    gates: mean(get((w) => w.powered)).toFixed(1), third: pct(get((w) => w.thirdAt ?? 60), 0.5).toFixed(0), boss: share((w) => w.guardianDown), ignite: share((w) => w.ignited),
+    gates: mean(get((w) => w.powered)).toFixed(1), third: pct(get((w) => w.thirdAt ?? 60), 0.5).toFixed(0), ropes: mean(get((w) => w.stats.ropes)).toFixed(1), oles: mean(get((w) => w.stats.oles)).toFixed(1), tamed: share((w) => w.tamed),
     golden: `${Math.round(100 * mean(get((w) => w.stats.golden / Math.max(1, w.stats.circuits))))}%`, 'a loop': mean(get((w) => w.stats.captured / Math.max(1, w.stats.circuits))).toFixed(2), biggest: mean(get((w) => w.stats.largest)).toFixed(1), scores: get((w) => w.score),
   };
 }
