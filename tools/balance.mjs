@@ -2,14 +2,18 @@
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { ForgeWorld } from '../game/src/forge_world.js';
 import { Autopilot, SKILL } from '../game/src/autopilot.js';
-import { STEP } from '../game/src/forge_rules.js';
+import * as rules from '../game/src/forge_rules.js';
 
-// OPT='{"gates":false}' switches a part off; FROM=7001 picks the first seed; ONLY=novice,hub picks styles; JSON=file keeps every run.
-const RUNS = Number(process.argv[2] ?? 60), FROM = Number(process.env.FROM ?? 1), OPT = JSON.parse(process.env.OPT ?? '{}');
+const { STEP } = rules;
+
+// FROM=7001 picks the first seed; ONLY=novice,hub picks styles; JSON=file keeps every run.
+// RULES='{"TRAIL":{"life":3.6}}' tries other numbers without editing them.
+for (const [name, part] of Object.entries(JSON.parse(process.env.RULES ?? '{}'))) Object.assign(rules[name], part);
+const RUNS = Number(process.argv[2] ?? 60), FROM = Number(process.env.FROM ?? 1);
 
 const PILOTS = {
   idle: () => ({ decide: () => ({ x: 0, z: 0 }) }),
-  // The exploits worth fearing: circling the rim, and circling the star over the conduits.
+  // The exploits worth fearing: circling the rim, and circling the star.
   rim: () => ({ decide: (w) => orbit(w, 8) }),
   hub: () => ({ decide: (w) => orbit(w, 3.6) }),
   mid: () => ({ decide: (w) => orbit(w, 4.6) }),
@@ -28,8 +32,8 @@ function orbit(world, radius) {
   return { x: Math.round(Math.cos(a)), z: Math.round(Math.sin(a)) };
 }
 
-export function playRun(pilot, seed, options) {
-  const world = new ForgeWorld(seed, options);
+export function playRun(pilot, seed) {
+  const world = new ForgeWorld(seed);
   while (!world.over) {
     const d = pilot.decide(world, STEP);
     world.step(STEP, d.x, d.z);
@@ -42,8 +46,8 @@ export function playRun(pilot, seed, options) {
 const pct = (list, p) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(p * list.length))];
 const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 
-function row(name, make, options) {
-  const worlds = Array.from({ length: RUNS }, (_, i) => playRun(make((FROM + i) * 97 + 11), FROM + i, options));
+function row(name, make) {
+  const worlds = Array.from({ length: RUNS }, (_, i) => playRun(make((FROM + i) * 97 + 11), FROM + i));
   const get = (f) => worlds.map(f);
   const share = (f) => `${Math.round((100 * worlds.filter(f).length) / RUNS)}%`;
   const firsts = get((w) => w.stats.firstCapture).filter((v) => v !== null);
@@ -57,16 +61,16 @@ function row(name, make, options) {
 }
 
 /** One row per worker thread, so the table takes as long as its slowest style of play. */
-function inWorker(name, options) {
+function inWorker(name) {
   return new Promise((resolve, reject) => {
-    const w = new Worker(new URL(import.meta.url), { workerData: { name, options }, argv: process.argv.slice(2) });
+    const w = new Worker(new URL(import.meta.url), { workerData: { name }, argv: process.argv.slice(2) });
     w.once('message', resolve).once('error', reject);
   });
 }
 
-if (!isMainThread && workerData?.name) parentPort.postMessage(row(workerData.name, PILOTS[workerData.name], workerData.options));
+if (!isMainThread && workerData?.name) parentPort.postMessage(row(workerData.name, PILOTS[workerData.name]));
 else if (import.meta.url === `file://${encodeURI(process.argv[1])}`) {
-  const names = process.env.ONLY?.split(',') ?? Object.keys(PILOTS), rows = await Promise.all(names.map((name) => inWorker(name, OPT)));
+  const names = process.env.ONLY?.split(',') ?? Object.keys(PILOTS), rows = await Promise.all(names.map((name) => inWorker(name)));
   console.table(rows.map(({ scores, ...r }) => r));
   const of = (name) => rows.find((r) => r.style === name)?.scores, beats = (a, b) => of(a) && of(b) && console.log(`${a} over ${b}: ${Math.round((100 * of(a).filter((v, i) => v > of(b)[i]).length) / RUNS)}%`);
   beats('regular', 'novice'); beats('expert', 'regular'); beats('novice', 'hub');

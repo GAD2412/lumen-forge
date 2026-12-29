@@ -1,5 +1,5 @@
 // Everything written on the screen: title, score, clock, combo, gates, guardian bar, hints and the results.
-import { CHAIN, ECLIPSE, GATE, PHASES, PLAYER, RUN_SECONDS } from './forge_rules.js';
+import { CHAIN, ECLIPSE, GATE, PHASES, PLAYER, RANKS, RUN_SECONDS } from './forge_rules.js';
 
 const ARROW = (turn) => `<i><svg viewBox="0 0 20 20" style="rotate:${turn}deg"><path d="M10 3l8 12H2z"/></svg></i>`;
 const TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="#62f5b1" stroke-width="4"><path d="M3 13l6 6L21 5"/></svg>';
@@ -14,14 +14,14 @@ export class ForgeHud {
         <div class="strip"><i></i></div>
         <div class="score"><b>0</b><div class="chain"><b>×1</b><div><span>COMBO</span><i></i></div></div></div>
         <div class="clock"><span class="label"></span><b>60</b></div>
-        <div class="state"><div class="hull" role="img"></div><div class="gates" role="img"></div></div>
+        <div class="state"><div class="hull" role="img"></div><div class="row"><span class="label">GATES</span><div class="gates" role="img"></div></div></div>
         <div class="banner"></div>
         <div class="boss" hidden><span class="label">ECLIPSE</span><div></div></div>
         <div class="hint panel" hidden></div>
       </section>
       <section class="title" hidden>
-<p class="pitch"><b>Loop the bugs.</b><b>Dodge the danger.</b><b>Power the star.</b></p>
-        <div class="actions"><button class="start" data-act="start">START</button><div class="keys" role="img" aria-label="Move with the arrow keys">${ARROW(0)}${ARROW(-90)}${ARROW(180)}${ARROW(90)}</div></div><p class="rule"><b>60 seconds</b>Arrow keys only</p>
+        <p class="tagline">60-SECOND BUG RODEO</p><p class="pitch"><b>Loop the bugs.</b><b>Dodge the danger.</b><b>Power the star.</b></p>
+        <div class="actions"><button class="start" data-act="start">START</button><div class="keys" role="img" aria-label="Move with the arrow keys">${ARROW(0)}${ARROW(-90)}${ARROW(180)}${ARROW(90)}</div></div><p class="rule">Arrow keys only</p>
       </section>
       <section class="results" hidden></section>
       <div class="corner"><span class="best" hidden></span><button class="sound" data-act="sound" aria-pressed="true">Sound on</button></div>
@@ -30,7 +30,7 @@ export class ForgeHud {
     const $ = (s) => root.querySelector(s); this.root = root; this.$ = $;
     root.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) { b.blur(); act(b.dataset.act); } });
     this.el = { play: $('.play'), title: $('.title'), results: $('.results'), pause: $('.pause'), score: $('.score>b'), chain: $('.chain'), chainN: $('.chain b'), chainBar: $('.chain i'), clock: $('.clock'), time: $('.clock b'), phase: $('.clock .label'), strip: $('.strip i'), hull: $('.hull'), gates: $('.gates'), boss: $('.boss'), bossBar: $('.boss div'), hint: $('.hint'), banner: $('.banner'), hurt: $('.hurt'), live: $('.live'), best: $('.best'), sound: $('.sound'), corner: $('.corner') };
-    this.el.hull.innerHTML = '<i></i>'.repeat(PLAYER.integrity); this.el.bossBar.innerHTML = '<i></i>'.repeat(ECLIPSE.health);
+    this.el.hull.innerHTML = '<svg viewBox="0 0 24 22"><path d="M12 21L2.6 11.6A5.9 5.9 0 0 1 12 4.7a5.9 5.9 0 0 1 9.4 6.9z"/></svg>'.repeat(PLAYER.integrity); this.el.bossBar.innerHTML = '<i></i>'.repeat(ECLIPSE.health);
     this.el.gates.innerHTML = `<span>${'<i></i>'.repeat(GATE.cells)}</span>`.repeat(3); // a golden gate each, filled bug by bug
     this.pops = Array.from({ length: 12 }, () => { const p = document.createElement('div'); p.className = 'pop'; this.el.play.append(p); return p; }); this.nextPop = 0; this.motions = new Map();
     this.seen = {};
@@ -96,13 +96,14 @@ export class ForgeHud {
      p.style.top = `${y}px`; this.motions.set(p, { t: 0, life: 1.1, rise: true }); }
 
   results(r, best, isRecord) {
-    const won = r.outcome === 'won', held = r.outcome === 'survived', h1 = won ? 'STAR<br>REIGNITED' : held ? 'STILL<br>DARK' : 'LOOPED!';
-    const why = won ? 'KILO broke ECLIPSE and lit the star. The forge is awake.' : held ? `KILO lasted the minute, but the star never lit. ${r.guardianDown ? 'It was open: one loop round it wins.' : r.gates === 3 ? 'Next time, circle ECLIPSE while its core is open.' : 'Each golden gate you raise knocks a layer off ECLIPSE.'}` : `The bugs roped KILO with ${Math.ceil(RUN_SECONDS - r.time)} seconds to go.`;
-    const facts = [[r.captured, 'Bugs looped'], [`×${r.bestChain}`, 'Best combo'], [`${r.gates}/3`, 'Golden gates'], [r.largest, 'Biggest loop']];
-    const goals = [['gates', 'Raise 3 gates'], ['guardian', 'Break ECLIPSE'], ['ignite', 'Ignite the star']]; // the way to a win, in order
+    const won = r.outcome === 'won', held = r.outcome === 'survived', h1 = won ? 'STAR<br>REIGNITED' : held ? 'STILL DARK' : 'LOOPED!';
+    const why = won ? 'ECLIPSE is broken and the star burns again.' : held ? `You lasted, but the star never lit. ${r.guardianDown ? 'One loop round it wins.' : r.gates === 3 ? 'Loop ECLIPSE when its core opens.' : 'Raise all three gates to weaken ECLIPSE.'}` : `The bugs roped KILO with ${Math.ceil(RUN_SECONDS - r.time)} seconds to go.`;
+    const facts = [[r.captured, 'Bugs'], [r.largest, 'Best loop'], [`×${r.bestChain}`, 'Combo']];
+    const goals = [['gates', `Gates ${r.gates}/3`], ['guardian', 'ECLIPSE'], ['ignite', 'Star lit']]; // the way to a win, in order
+    const at = RANKS.findIndex(([, from]) => r.score >= from), rank = RANKS[at], next = RANKS[at - 1];
     this.el.results.className = `results ${r.outcome}`;
     this.el.results.innerHTML = `<small class="kicker">${won ? 'YOU WIN' : held ? 'TIME UP' : 'GAME OVER'}</small><h1>${h1}</h1><p>${why}</p>
-      <div class="total"><b>${number(r.score)}</b>${isRecord ? '<span class="new">NEW RECORD</span>' : `<span>Best<br>${number(best)}</span>`}</div>
+      <div class="total"><span class="rank">RANK<b>${rank[0]}</b></span><b>${number(r.score)}</b>${isRecord ? '<span class="new">NEW RECORD</span>' : `<span>Best<br>${number(best)}</span>`}</div>${next ? `<p class="next"><b>${number(next[1] - r.score)}</b> more for rank <b>${next[0]}</b></p>` : ''}
       <div class="facts">${facts.map(([v, k]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>
       <ul class="goals">${goals.map(([k, t]) => `<li class="${r.goals[k] ? 'done' : ''}" aria-label="${t}: ${r.goals[k] ? 'done' : 'not yet'}">${r.goals[k] ? TICK : CROSS}${t}</li>`).join('')}</ul>
       <div class="actions"><button class="start" data-act="start">PLAY AGAIN</button><button class="quiet" data-act="title">Title</button></div>`;

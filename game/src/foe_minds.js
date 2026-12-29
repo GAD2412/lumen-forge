@@ -55,28 +55,13 @@ function herdMind(world, foe, dt) {
   steer(foe, (dx / d) * calm + (kx / near) * panic + push.x, (dz / d) * calm + (kz / near) * panic + push.z, HERD.grip, dt);
 }
 
-/** The older bug: it keeps to its herd's circle and hops sideways out of the lane KILO is flying down. */
-function shyMind(world, foe, dt) {
-  const { kilo } = world, { herd } = foe, a = foe.slot * TAU + world.time * 0.5, dx = herd.x + Math.cos(a) * herd.spread - foe.x, dz = herd.z + Math.sin(a) * herd.spread - foe.z, d = Math.hypot(dx, dz) || 1;
-  const v = Math.min(HERD.pace * 1.5, d * 2.4), kx = foe.x - kilo.x, kz = foe.z - kilo.z, near = Math.hypot(kx, kz) || 1, speed = Math.hypot(kilo.vx, kilo.vz), push = apart(world, foe);
-  const shy = near < HERD.shy ? (HERD.shy - near) * over(HERD.push, world) * Math.min(1, speed / 5) : 0;
-  if (speed > 2) {
-    const ux = kilo.vx / speed, uz = kilo.vz / speed, ahead = kx * ux + kz * uz, side = kz * ux - kx * uz;
-    if (ahead > -0.2 && ahead < HERD.sight && Math.abs(side) < HERD.lane) { const k = (side < 0 ? -1 : 1) * over(HERD.dodge, world) * (1 - (Math.abs(side) / HERD.lane) * 0.6); push.x -= uz * k; push.z += ux * k; }
-  }
-  foe.scare = shy > 0 ? 1 : foe.scare * 0.98;
-  steer(foe, (dx / d) * v + (kx / near) * shy + push.x, (dz / d) * v + (kz / near) * shy + push.z, HERD.grip, dt);
-}
-
 /** A herd grazes round the ring away from KILO, or gathers in the light of a golden gate. One that has run settles where it stopped. */
 export function moveHerds(world, dt) {
   for (const herd of world.herds) {
     herd.wait -= dt;
-    if (world.options.herd) {
-      const own = world.foes.filter((f) => f.herd === herd), x = own.reduce((n, f) => n + f.x, 0) / own.length, z = own.reduce((n, f) => n + f.z, 0) / own.length;
-      if (herd.alarm > 0.25) { herd.x = x; herd.z = z; herd.tx = x; herd.tz = z; herd.wait = Math.max(herd.wait, 1.1); }
-      herd.alarm = Math.max(0, (herd.alarm ?? 0) - dt * 1.6);
-    }
+    const own = world.foes.filter((f) => f.herd === herd), x = own.reduce((n, f) => n + f.x, 0) / own.length, z = own.reduce((n, f) => n + f.z, 0) / own.length;
+    if (herd.alarm > 0.25) { herd.x = x; herd.z = z; herd.tx = x; herd.tz = z; herd.wait = Math.max(herd.wait, 1.1); }
+    herd.alarm = Math.max(0, (herd.alarm ?? 0) - dt * 1.6);
     if (herd.wait <= 0) {
       herd.wait = 2.2 + world.random() * 1.6;
       const here = Math.atan2(herd.z, herd.x), lit = world.gatesUp;
@@ -129,7 +114,7 @@ export function moveFoe(world, foe, dt) {
     foe.vx *= k; foe.vz *= k;
   } else {
     foe.clock += dt;
-    if (!isBug(foe)) stingerMind(world, foe, dt); else if (world.options.herd) herdMind(world, foe, dt); else shyMind(world, foe, dt);
+    if (isBug(foe)) herdMind(world, foe, dt); else stingerMind(world, foe, dt);
   }
   const from = { x: foe.x, z: foe.z };
   foe.x += foe.vx * dt; foe.z += foe.vz * dt;

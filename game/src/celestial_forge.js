@@ -29,7 +29,7 @@ function engrave(size, ink) {
 const FLOOR_LIGHT = `uniform float uTime; uniform float uGold; uniform float uHeat; uniform vec4 uWave; varying vec2 vP;
   void main(){
     float r = length(vP), a = atan(vP.y, vP.x);
-    vec3 c = vec3(0.03,0.10,0.34) * smoothstep(5.5, 9.2, r) * 0.5; // a cool glow under the rim
+    vec3 c = mix(vec3(0.055,0.045,0.27), vec3(0.03,0.12,0.42), smoothstep(3.0, 9.2, r)) * 0.62; // one clear blue, so everything that stands on it stands out
     float ray = 0.5 + 0.5 * sin(a * 9.0 + sin(r * 0.9 - uTime * 1.4) * 0.8), run = pow(0.5 + 0.5 * sin(r * 1.5 - uTime * 7.0), 4.0);
     c += vec3(0.95,0.16,0.05) * uHeat * 0.55 * run * smoothstep(5.6, 9.0, r); // OVERDRIVE: heat beats along the rim, and the floor of play stays dark
     c += vec3(1.0,0.52,0.12) * uGold * (0.1 + 0.3 * run * ray);

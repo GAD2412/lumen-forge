@@ -284,6 +284,7 @@ export class KiloRobot {
     this.body.position.y = Math.abs(c) * 0.09 * v + this.gesture * 0.16 * Math.sin(this.gesture * Math.PI);
     this.body.rotation.set(0.15 * v - this.recoil * 0.55, 0, p.roll);
     this.torso.rotation.set(0.04 * breath * idle, s * 0.12 * v, 0);
+    this.head.rotation.order = 'YXZ'; // turn first, then look up: the face stays level however far it turns
     // Turned a little toward the player's side of the screen, so the face is seen even when running away.
     let toCamera = -p.yaw % TAU; if (toCamera > Math.PI) toCamera -= TAU; if (toCamera < -Math.PI) toCamera += TAU;
     const peek = Math.max(-1.9, Math.min(1.9, toCamera * 0.75));
@@ -302,11 +303,11 @@ export class KiloRobot {
     this.breathe(dt);
     const w = Math.sin(this.time * 5.2), slow = Math.sin(this.time * 2.6);
     this.body.position.y = 0; this.body.rotation.set(-0.12 + w * 0.04, 0, 0.1 + slow * 0.03);
-    this.torso.rotation.set(0, 0.1, 0); this.head.rotation.set(0.02 - w * 0.04, -0.12, 0.08 + slow * 0.04);
+    this.torso.rotation.set(0, 0.1, 0); this.head.rotation.set(0.1 - w * 0.04, -0.3, 0.1 + slow * 0.04);
     this.legs.forEach((l) => { l.hip.rotation.set(-1.0, 0, l.side * 0.95 + w * 0.04); l.foot.rotation.set(0.25, 0, 0); });
     this.arm(0, 1.0 + w * 0.05, 0.05, 0.6, 0.95); this.arm(1, 0.1 + w * 0.08, 2.3 + slow * 0.12, 0.45, 0.15);
     this.reel.rotation.x -= dt * 9;
-    this.setMood('glee'); this.setPower(1.5 + slow * 0.12);
+    this.setMood('wow'); this.setPower(1.5 + slow * 0.12);
   }
 
   /** Results, won: a small star held high. */
@@ -333,7 +334,7 @@ export class KiloRobot {
     this.setMood('hurt'); this.setPower(0.75);
   }
 
-  resetPose() { this.body.rotation.set(0, 0, 0); this.legs.forEach((l) => { l.hip.rotation.set(0, 0, 0); l.foot.rotation.set(0, 0, 0); }); this.gesture = this.recoil = this.pulse = 0; this.pose.yaw = Math.PI; }
+  resetPose() { this.head.rotation.order = 'XYZ'; this.body.rotation.set(0, 0, 0); this.legs.forEach((l) => { l.hip.rotation.set(0, 0, 0); l.foot.rotation.set(0, 0, 0); }); this.gesture = this.recoil = this.pulse = 0; this.pose.yaw = Math.PI; }
 
   cheer() { this.gesture = 1; this.pulse = 1; }
   flinch() { this.recoil = 1; }

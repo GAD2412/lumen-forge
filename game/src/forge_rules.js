@@ -5,7 +5,7 @@ export const STEP = 1 / 120;
 export const PHASES = [
   { name: 'FIRST LIGHT', from: 0 },
   { name: 'STAMPEDE', from: 12 },
-  { name: 'DOUBLE TROUBLE', from: 27 },
+  { name: 'FULL SWARM', from: 27 },
   { name: 'ECLIPSE', from: 40 },
   { name: 'OVERDRIVE', from: 50 },
 ];
@@ -23,7 +23,7 @@ export const PLAYER = {
 };
 
 export const TRAIL = {
-  life: 4.1,
+  life: 3.6, // a lap of the whole ring takes longer, so only a loop round something closes
   sample: 0.16,
   neck: 2.2, // arc length behind KILO that can never close a loop
   minArea: 2, // less than a bug's own footprint
@@ -46,11 +46,14 @@ export const GATE = {
 export const DOCK = { orbit: 7.75, radius: 0.95 }; // the machines on the rim that raise the gates
 
 // A big catch is the whole game: the second bug in a loop pays twice its worth, the third three times, and so on.
-export const CHAIN = { window: 5, max: 8, raise: 3 };
+export const CHAIN = { window: 4, max: 8, raise: 3 };
 export const GROUP_CAP = 10;
 export const groupFactor = (n) => (Math.min(n, GROUP_CAP) + 1) / 2;
 
 export const REWARD = { gate: 1500, guardian: 5000, ignition: 10000, survive: 1000, flawless: 2000 };
+
+/** The rank on the results screen: the score it takes, best first. */
+export const RANKS = [['S', 60000], ['A', 35000], ['B', 18000], ['C', 7000], ['D', 0]];
 
 export const FOES = {
   scarab: { score: 100, radius: 0.7 },
@@ -62,19 +65,18 @@ export const BUMP = { push: 6.5, again: 0.3 }; // KILO runs into a harmless bug;
 export const SPAWN = { warp: 0.75, clearance: 4.4, doze: 4 }; // the first herd sleeps for a moment: easy to circle
 
 // The director, one number per phase: how many bugs it keeps on the floor, how big a herd can be, how many stingers.
-export const DIRECTOR = { bugs: [6, 7, 8, 5, 10], herd: [3, 4, 4, 4, 5], stingers: [0, 1, 2, 1, 1], clock: [1.4, 1.2, 1, 1.2, 0.6], ignited: { bugs: 14, clock: 0.35 }, goldie: [9, 14], stay: 9 };
+export const DIRECTOR = { bugs: [6, 7, 8, 5, 10], herd: [3, 4, 4, 4, 5], stingers: [0, 1, 1, 1, 1], clock: [1.4, 1.2, 1, 1.2, 0.6], ignited: { bugs: 14, clock: 0.35 }, goldie: [9, 14], stay: 9 };
 
 // Bugs never hurt. They keep `shun` away from the dark star, and within `roam`, so KILO can always get round them. They graze in herds, run straight away from KILO, and turn back at his line and at a golden gate.
 export const HERD = {
   graze: [4.9, 6.3], roam: 6.75, shun: 3.9, pace: 1.5, gap: 1.75, grip: 9,
-  fear: 2.7, run: [3.7, 4.2], // how near is too near, and how fast they run, start and end of the run
-  shy: 2.1, push: [4, 1.8], dodge: [9, 6], sight: 3.2, lane: 1.5, // the older, jumpier bugs, before they could be herded
+  fear: 2.3, run: [3, 4.2], // how near is too near, and how fast they run, start and end of the run
   lure: 0.5, // how often a grazing herd goes to a golden gate: bugs love light
 };
 export const GOLDIE = { fear: 3.6, run: 5.8 };
 
 // It hurts from the moment it arrives until its dash is spent; then its sting is stuck in the floor and it is easy prey.
-export const STINGER = { stalk: 3, patience: 1.9, aim: 1.15, lock: 0.55, dash: 13, dashTime: 0.5, rest: 3, range: 7, bowl: 1.5, daze: 2.4, lead: 0.35 };
+export const STINGER = { stalk: 3, patience: 1.9, aim: 1.3, lock: 0.5, dash: 13, dashTime: 0.5, rest: 3, range: 7, bowl: 1.5, daze: 2.4, lead: 0.35 };
 
 export const ECLIPSE = {
   arrive: 40,
@@ -87,7 +89,7 @@ export const ECLIPSE = {
   perch: 5.2,
   perches: [-Math.PI / 6, (-5 * Math.PI) / 6],
   glide: 1.1,
-  telegraph: 1.3,
+  telegraph: 1.6,
   strike: 0.4,
   open: 4.2,
   rage: 1.1, // overheated, it strikes again this soon

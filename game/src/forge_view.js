@@ -128,7 +128,6 @@ export class ForgeView {
     const g = world.guardian; this.eclipse.root.visible = Boolean(g); if (g) this.eclipse.place(g, t); this.marks.show(g, t);
     const tied = world.anchors[world.anchors.length - 1]?.gate;
     this.shown.forEach((s, i) => { s.full = Math.max(0, Math.min(1, 1 - (world.spent[i] - world.time) / GATE.refill)); s.use = tied === i || this.preview?.gate === i; });
-    this.forge.spokes.visible = world.options.gates;
     this.forge.update(dt, t, this.shown, { turn: world.turn, heat: world.overdrive ? 1 : 0, ignited: world.ignited });
     this.reactor.update(dt, t, this.shown.filter((s) => s.live).length, world.ignited, world.ignitable); this.space.update(dt, t);
     this.rings.update(dt); this.flash.update(dt); this.orbs.update(dt); this.sparks.update(t, this.stage.camera.aspect);

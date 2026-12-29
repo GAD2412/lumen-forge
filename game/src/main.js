@@ -20,11 +20,10 @@ export class LumenForge {
     this.stage = new ForgeStage(document.getElementById('forge'), { quality: params.get('quality') ?? 'high' });
     this.view = new ForgeView(this.stage); this.scene = new TitleScene(this.view); this.sound = new ForgeSound();
     this.hud = new ForgeHud(document.getElementById('hud'), (what) => this.act(what));
-    // ?proto=a|b|c plays one of the three ideas of this version alone, to compare them.
-    this.world = new ForgeWorld(1, { a: { herd: false, living: false }, b: { gates: false, living: false }, c: { herd: false } }[params.get('proto')]); this.best = readBest();
+    this.world = new ForgeWorld(1); this.best = readBest();
     this.view.onGate = () => { // told as the gate rises, after the catch that paid for it
       const w = this.world, n = this.view.shown.filter((g) => g.live).length; if (w.overdrive) return; this.sound.cue('relay');
-      this.hud.banner(`GATE ${n}/3`, w.options.gates ? (n === 1 ? 'Fly out through it, loop back through it' : n === 3 ? 'All three stand. Bring on ECLIPSE' : 'Gold closes the loop and pays double') : '+1,500', '#ffd27a');
+      this.hud.banner(`GATE ${n}/3`, n === 1 ? 'Fly out through it, loop back through it' : n === 3 ? 'All three stand. Bring on ECLIPSE' : 'Gold closes the loop and pays double', '#ffd27a');
     };
     this.input = new ArrowInput((e) => this.key(e), () => this.pause(true));
     this.view.warm(); this.screen = null; this.paused = false; this.slow = 0; this.late = 0; this.frames = [];
@@ -78,7 +77,7 @@ export class LumenForge {
     if (w.guardian) return bare(w.guardian) ? '<em>Circle ECLIPSE</em>' : 'Leave the <b>red marks</b>';
     if (s.circuits === 0) return '<em>Loop</em> the pink bugs';
     if (w.powered === 0) return 'Bugs power the <i>golden gate</i>';
-    if (w.options.gates && s.golden === 0) return w.anchors.length > 0 ? 'Round the bugs, back to the <i>gate</i>' : 'Fly through the <i>golden gate</i>';
+    if (s.golden === 0) return w.anchors.length > 0 ? 'Round the bugs, back to the <i>gate</i>' : 'Fly through the <i>golden gate</i>';
     return '';
   }
 
@@ -106,7 +105,7 @@ export class LumenForge {
       }
       case 'gate': if (e.free) break; this.slow = 0.07; hud.say(`Golden gate raised. ${e.up} of 3.`); break;
       case 'charge_gate': sound.cue('feed', e.cells); break;
-      case 'phase': sound.play(e.index); if (e.index === 1) hud.banner(e.name, 'Red bugs sting. Dodge the lane, then loop them'); else if (e.index === 2) hud.banner(e.name, 'Two stingers. Bigger herds'); break;
+      case 'phase': sound.play(e.index); if (e.index === 1) hud.banner(e.name, 'Red bugs sting. Dodge the lane, then loop them'); else if (e.index === 2) hud.banner(e.name, 'Bigger herds, faster bugs. Catch them together'); break;
       case 'guardian': sound.cue('guardian'); hud.banner('ECLIPSE', world.gatesUp.length > 0 ? 'Your gates strike it. Circle its open core' : 'Dodge, then circle its open core', '#ff8aa8'); hud.say('Eclipse, the corrupted guardian, has arrived.'); break;
       case 'guardianHit': sound.cue('guardianHit'); if (e.health > 0) hud.pop(`−${e.amount}`, this.besideKilo(view.project(e.x, 4.2, e.z)), e.by === 'loop' ? '#ff9db8' : '#ffd27a', 1.4, e.by === 'loop' ? 'ARMOUR TORN' : 'GATE STRIKE'); this.slow = 0.07; break;
       case 'guardianDown': sound.cue('guardianDown'); hud.banner('ECLIPSE BROKEN', 'Circle the star to win', '#ffc65c'); this.slow = 0.14; break;

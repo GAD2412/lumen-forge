@@ -1,5 +1,5 @@
 // The whole 60-second game as pure rules: no rendering, no DOM, no clock of its own. Same seed + same input = same run.
-import { ARENA_RADIUS, CHAIN, DIRECTOR, DOCK, ECLIPSE, FOES, GATE, HERD, PHASES, PLAYER, REWARD, RUN_SECONDS, SPAWN, TRAIL, groupFactor } from './forge_rules.js';
+import { CHAIN, DIRECTOR, DOCK, ECLIPSE, FOES, GATE, HERD, PHASES, PLAYER, REWARD, RUN_SECONDS, SPAWN, TRAIL, groupFactor } from './forge_rules.js';
 import { closeLoop, crossSegments, encloses, findTrailCrossing, polygonArea } from './loop_geometry.js';
 import { crossGates, nearestOnGate, onGate } from './golden_gates.js';
 import { bare, bump, dangerous, inStrike, isBug, keepOnFloor, makeFoe, moveFoe, moveGuardian, moveHerds, perchPoint } from './foe_minds.js';
@@ -7,11 +7,7 @@ import { bare, bump, dangerous, inStrike, isBug, keepOnFloor, makeFoe, moveFoe, 
 const STAR = { x: 0, z: 0 }, TAU = Math.PI * 2;
 
 export class ForgeWorld {
-  constructor(seed = 1, options = {}) {
-    // The three ideas of this version can be switched off, to measure what each one is worth.
-    this.options = { gates: true, herd: true, living: true, ...options };
-    this.reset(seed);
-  }
+  constructor(seed = 1) { this.reset(seed); }
 
   reset(seed = 1) {
     this.rng = seed >>> 0;
@@ -40,7 +36,7 @@ export class ForgeWorld {
     this.spawnClock = 2;
     this.goldieIn = DIRECTOR.goldie[0];
     this.countdown = 10;
-    this.stats = { captured: 0, largest: 0, bestChain: 1, circuits: 0, golden: 0, hits: 0, firstCapture: null, byKind: {} };
+    this.stats = { captured: 0, largest: 0, bestChain: 1, circuits: 0, golden: 0, gates: 0, hits: 0, firstCapture: null, byKind: {} };
     this.tally = { captures: 0, gates: 0, guardian: 0, ignition: 0, survive: 0, flawless: 0 };
     this.addHerd(0, 5, 3, SPAWN.warp, SPAWN.doze);
     this.pushTrailPoint(this.kilo.x, this.kilo.z);
@@ -57,12 +53,12 @@ export class ForgeWorld {
 
   get powered() { return this.docks.reduce((n, d) => n + (d.live ? 1 : 0), 0); }
   /** The gates that stand on the floor, and the ones of them that can close a loop right now. */
-  get gatesUp() { return this.options.gates ? this.docks.filter((d) => d.live).map((d) => d.index) : []; }
+  get gatesUp() { return this.docks.filter((d) => d.live).map((d) => d.index); }
   get gates() { return this.gatesUp.filter((i) => this.time >= this.spent[i]); }
-  get overdrive() { return this.options.living && this.time >= ECLIPSE.overheat; }
+  get overdrive() { return this.time >= ECLIPSE.overheat; }
   get ignitable() { return this.guardianDown && !this.ignited; }
-  /** Unhurt to the end, and not by hiding: at least one gate has to stand. */
-  get flawless() { return this.survived && this.stats.hits === 0 && this.powered > 0; }
+  /** Unhurt to the end, and not by hiding: KILO has to have raised at least one gate. */
+  get flawless() { return this.survived && this.stats.hits === 0 && this.stats.gates > 0; }
   /** Three ways a run ends: 'won' with the star burning, 'survived' with it dark, 'looped' when KILO is out. */
   get outcome() { return !this.over ? null : this.ignited ? 'won' : this.survived ? 'survived' : 'looped'; }
   get survived() { return this.over && this.kilo.integrity > 0; }
@@ -93,7 +89,7 @@ export class ForgeWorld {
     const next = PHASES[this.phase + 1];
     if (next && this.time >= next.from) {
       this.phase += 1; this.emit('phase', { index: this.phase, name: next.name });
-      if (this.overdrive && this.options.gates) for (const d of this.docks) if (!d.live) this.raise(d, true); // the forge throws everything it has into the last ten seconds
+      if (this.overdrive) for (const d of this.docks) if (!d.live) this.raise(d, true); // the forge throws everything it has into the last ten seconds
     }
     const left = Math.ceil(RUN_SECONDS - this.time);
     if (left <= this.countdown && left > 0) { this.countdown = left - 1; this.emit('tick', { left }); }
@@ -321,7 +317,7 @@ export class ForgeWorld {
   raise(dock, free = false) {
     dock.live = true; dock.cells = GATE.cells;
     this.emit('gate', { index: dock.index, x: dock.x, z: dock.z, up: this.powered, free });
-    if (!free) this.award('gates', REWARD.gate, { x: dock.x, z: dock.z });
+    if (!free) { this.stats.gates += 1; this.award('gates', REWARD.gate, { x: dock.x, z: dock.z }); }
     this.kilo.integrity = Math.min(PLAYER.integrity, this.kilo.integrity + (free ? 0 : 1)); // a gate mends one segment
     const p = onGate(dock.index, 4.2, this.turn);
     this.shove(p.x, p.z, 3.4, GATE.pulse, GATE.stun);
@@ -418,7 +414,7 @@ export class ForgeWorld {
 
   direct(dt) {
     if (!this.guardian && !this.guardianDown && this.time >= ECLIPSE.arrive) this.summonGuardian();
-    if (this.options.herd && !this.ignited && (this.goldieIn -= dt) <= 0) { this.goldieIn = DIRECTOR.goldie[1]; const p = this.findSpawn(); this.addHerd(p.x, p.z, 1, 0, 0, 'goldie'); }
+    if (!this.ignited && (this.goldieIn -= dt) <= 0) { this.goldieIn = DIRECTOR.goldie[1]; const p = this.findSpawn(); this.addHerd(p.x, p.z, 1, 0, 0, 'goldie'); }
     this.spawnClock -= dt;
     if (this.spawnClock > 0) return;
     const { bugs, clock, stingers, herd, ignited } = DIRECTOR, count = (test) => this.foes.reduce((n, f) => n + (test(f) ? 1 : 0), 0);
@@ -472,8 +468,8 @@ export class ForgeWorld {
     const s = this.stats;
     return {
       score: this.score, time: this.time, survived: this.survived, outcome: this.outcome, ignited: this.ignited, guardianDown: this.guardianDown,
-      captured: s.captured, largest: s.largest, bestChain: s.bestChain, gates: this.powered, hits: s.hits, tally: { ...this.tally },
-      goals: { gates: this.powered === 3, guardian: this.guardianDown, ignite: this.ignited },
+      captured: s.captured, largest: s.largest, bestChain: s.bestChain, gates: s.gates, hits: s.hits, tally: { ...this.tally },
+      goals: { gates: s.gates === 3, guardian: this.guardianDown, ignite: this.ignited },
     };
   }
 }

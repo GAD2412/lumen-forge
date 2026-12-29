@@ -15,18 +15,18 @@ export function makeMarkers() {
     const g = c.getContext('2d'); g.translate(128, 128); g.strokeStyle = g.fillStyle = '#fff'; g.lineCap = 'round'; paint(g);
     const t = new T.CanvasTexture(c); t.anisotropy = 4; return t;
   };
-  const make = (map, hex, power) => new T.MeshBasicMaterial({ map, color: glowColor(hex, power), transparent: true, depthWrite: false, blending: T.AdditiveBlending });
+  const make = (map, hex, power, blending = T.AdditiveBlending) => new T.MeshBasicMaterial({ map, color: glowColor(hex, power), transparent: true, depthWrite: false, blending });
   const prey = draw((g) => { // two arrows chasing each other round it: go round this one
     g.lineWidth = 11; for (let i = 0; i < 2; i += 1) { g.save(); g.rotate(i * Math.PI); g.beginPath(); g.arc(0, 0, 100, 0.3, 2.55); g.stroke(); g.rotate(2.55); g.beginPath(); g.moveTo(76, -4); g.lineTo(124, -4); g.lineTo(100, 32); g.closePath(); g.fill(); g.restore(); }
   });
   const burst = (g, n, r0, r1) => { g.beginPath(); for (let i = 0; i < n * 2; i += 1) { const a = (i / (n * 2)) * TAU, r = i % 2 ? r0 : r1; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); };
-  const danger = draw((g) => { g.lineJoin = 'miter'; g.lineWidth = 9; burst(g, 9, 78, 120); g.stroke(); g.globalAlpha = 0.5; g.fill(); }); // a red star of points: do not touch
+  const danger = draw((g) => { g.lineJoin = 'miter'; g.lineWidth = 9; burst(g, 9, 78, 120); g.stroke(); g.globalAlpha = 0.7; g.fill(); }); // a red star of points: do not touch
   const lane = draw((g) => { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 0.34; g.fillRect(24, 0, 208, 256); g.globalAlpha = 1; g.fillRect(12, 0, 16, 256); g.fillRect(228, 0, 16, 256); for (let i = 0; i < 3; i += 1) { g.lineWidth = 22; g.lineJoin = 'miter'; g.beginPath(); g.moveTo(52, 26 + i * 85); g.lineTo(128, 74 + i * 85); g.lineTo(204, 26 + i * 85); g.stroke(); } });
   lane.wrapT = T.RepeatWrapping;
   const locked = draw((g) => { // four brackets that close in: this one is inside
     g.lineWidth = 15; g.lineJoin = 'miter'; g.lineCap = 'butt'; for (let i = 0; i < 4; i += 1) { g.save(); g.rotate((i / 4) * TAU + TAU / 8); g.beginPath(); g.moveTo(70, -44); g.lineTo(114, 0); g.lineTo(70, 44); g.stroke(); g.restore(); }
   });
-  return { locked: make(locked, 0x62f5b1, 1.1), prey: make(prey, 0x62f5b1, 0.62), danger: make(danger, 0xff1f1a, 2), lane: make(lane, 0xff3a1c, 1.6) };
+  return { locked: make(locked, 0x62f5b1, 1.1), prey: make(prey, 0x62f5b1, 0.62), danger: make(danger, 0xff1a14, 1.15, T.NormalBlending), lane: make(lane, 0xff2a14, 1.3, T.NormalBlending) };
 }
 
 const FLAT = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);

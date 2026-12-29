@@ -1,10 +1,10 @@
 {
   "name": "lumen-forge",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "LUMEN FORGE: a 60-second 3D arcade game. Draw the circuit. Reignite the star.",
+  "description": "LUMEN FORGE: a 60-second 3D arcade game. Loop the bugs. Dodge the danger. Power the star.",
   "scripts": {
     "start": "node serve.ts",
     "test": "node --test \"tests/*.test.js\"",
