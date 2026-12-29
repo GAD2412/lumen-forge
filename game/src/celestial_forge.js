@@ -51,6 +51,7 @@ function engrave(size, ink) {
 
 const FLOOR_LIGHT = `uniform sampler2D uMask; uniform float uTime; uniform vec3 uLit; uniform float uGold; uniform vec4 uWave; uniform float uCharge; uniform vec3 uTintA; uniform vec3 uTintB; uniform vec3 uTintC; varying vec2 vP;
   const vec2 A = vec2(0.0,-1.0); const vec2 B = vec2(0.8660254,0.5); const vec2 C = vec2(-0.8660254,0.5);
+  // The deck stays dark so that whatever moves on it stands out: a live third shows in its lines and along its edge.
   // Gold over navy goes brown, so the SOLAR third is gold line on plum.
   float third(vec2 d, vec2 r){ return smoothstep(0.42, 0.58, dot(d, r)); }
   void main(){
@@ -59,18 +60,18 @@ const FLOOR_LIGHT = `uniform sampler2D uMask; uniform float uTime; uniform vec3 
     vec3 near = vec3(third(d, A), third(d, B), third(d, C));
     vec3 on = near * uLit; float lit = on.x + on.y + on.z; vec3 tint = uTintA * on.x + uTintB * on.y + uTintC * on.z;
     float run = 0.62 + 0.38 * sin(r * 2.4 - uTime * 3.2);
-    vec3 c = tint * line * run * 0.3 + (tint - uTintA * on.x * 0.8 + vec3(0.5,0.1,0.62) * on.x * 0.8) * (0.055 + 0.05 * smoothstep(2.0, 8.0, r));
+    vec3 c = tint * line * run * 0.2 + (tint - uTintA * on.x * 0.8 + vec3(0.5,0.1,0.62) * on.x * 0.8) * (0.012 + 0.07 * smoothstep(6.2, 9.0, r));
     c += vec3(0.45,0.6,1.0) * line * (0.012 + 0.012 * uCharge) * (1.0 - lit);
     c += vec3(1.5,0.95,0.4) * line * uGold * run;
     vec3 pools = vec3(length(vP - A * 5.5), length(vP - B * 5.5), length(vP - C * 5.5));
-    vec3 pool = exp(-pools * pools * 0.22) * uLit; c += (uTintA * pool.x + uTintB * pool.y + uTintC * pool.z) * 0.2;
+    vec3 pool = exp(-pools * pools * 0.22) * uLit; c += (uTintA * pool.x + uTintB * pool.y + uTintC * pool.z) * 0.07;
     // Each third moves the way its relay acts: BLAST throws rays outward, PULL draws rings in, SLOW lets bolts creep across.
     vec2 qa = vP - A * 5.5, qb = vP - B * 5.5; float rays = atan(qa.y, qa.x) * 3.8197;
     float blast = smoothstep(0.32, 0.12, abs(fract(rays) - 0.5)) * smoothstep(0.55, 1.0, sin(pools.x * 1.7 - uTime * 3.4));
     float pull = smoothstep(0.82, 1.0, sin(pools.y * 3.3 + uTime * 2.6 + atan(qb.y, qb.x)));
     float bolt = smoothstep(0.1, 0.03, abs(fract(vP.x * 0.55 + abs(fract(vP.y * 0.8) - 0.5) * 0.7 - uTime * 0.09) - 0.5));
     float fade = smoothstep(9.0, 7.6, r) * smoothstep(1.6, 2.6, r);
-    c += (uTintA * blast * on.x * 0.2 + uTintB * pull * on.y * 0.24 + uTintC * bolt * on.z * 0.2) * fade;
+    c += (uTintA * blast * on.x * 0.07 + uTintB * pull * on.y * 0.1 + uTintC * bolt * on.z * 0.085) * fade;
     float w = length(vP - uWave.xy) - uWave.z;
     c += (vec3(1.0,0.72,0.3) * (line * 1.4 + 0.14)) * exp(-w * w * 1.6) * uWave.w;
     gl_FragColor = vec4(c * smoothstep(9.3, 8.7, r), 1.0); }`;
@@ -86,7 +87,7 @@ const WIRE_LIGHT = `uniform float uTime; uniform float uLit; uniform float uCell
     float bead = smoothstep(0.34, 0.0, abs(fract(along * 5.0 + uTime * 1.7) - 0.5)) * smoothstep(0.75, 0.2, across);
     vec3 live = vec3(0.95,0.42,0.03) * core * (0.85 + pulse * 0.35) + vec3(0.5,0.3,0.08) * arc + vec3(0.9,0.66,0.28) * bead;
     live = mix(live, uHead * (core * 0.6 + bead * 0.5 + arc * 0.3), smoothstep(0.3, 0.0, along) * 0.8); live = mix(live, uTail * (core * 0.6 + bead * 0.5 + arc * 0.3), smoothstep(0.7, 1.0, along) * 0.8);
-    live *= 0.6 + uSurge * 0.95; // gold, but never brighter than KILO's own line
+    live *= 0.38 + uSurge * 0.6; // gold at rest, bright only while it closes a loop, never brighter than KILO's own line
     // Just used: it goes dark, and gold runs back in from both ends until it can lend a side again.
     float back = smoothstep(0.0, 0.03, abs(along - 0.5) * 2.0 - (1.0 - uFull)), spark = smoothstep(0.05, 0.0, abs(abs(along - 0.5) * 2.0 - (1.0 - uFull))) * step(uFull, 0.995);
     live = mix(live * max(back, smoothstep(0.45, 0.7, uSurge)), vec3(1.5,1.1,0.5) * core, spark);
@@ -117,13 +118,13 @@ export class CelestialForge {
   }
 
   buildFloor(m) {
-    const color = engrave(2048, { stone: (v, row) => `hsl(${221 + v * 7} ${33 + v * 7}% ${[23, 19.5, 22.5, 18.5, 15][row] + v * 4}%)`, seam: '#070b18', brass: '#4a4552', wear: (v) => `rgba(190,215,255,${0.03 + v * 0.06})` });
+    const color = engrave(2048, { stone: (v, row) => `hsl(${224 + v * 7} ${56 + v * 7}% ${[13, 11, 12.5, 10.5, 9][row] + v * 3}%)`, seam: '#070b18', brass: '#4a4552', wear: (v) => `rgba(190,215,255,${0.03 + v * 0.06})` });
     color.colorSpace = T.SRGBColorSpace;
     const surface = engrave(1024, { stone: (v) => `rgb(0,${135 + v * 50},${95 + v * 30})`, seam: 'rgb(0,225,40)', brass: 'rgb(0,130,140)' });
     const mask = engrave(2048, { stone: () => '#000', seam: '#000', brass: '#fff' });
     const flat = new T.RingGeometry(1.5, 9.0, 128, 6).rotateX(-Math.PI / 2), uv = flat.attributes.uv, p = flat.attributes.position;
     for (let i = 0; i < p.count; i += 1) uv.setXY(i, p.getX(i) / (FLOOR * 2) + 0.5, -p.getZ(i) / (FLOOR * 2) + 0.5);
-    const floor = new T.Mesh(flat, new T.MeshStandardMaterial({ map: color, roughnessMap: surface, metalnessMap: surface, roughness: 1, metalness: 1, envMapIntensity: 0.8 }));
+    const floor = new T.Mesh(flat, new T.MeshStandardMaterial({ map: color, roughnessMap: surface, metalnessMap: surface, roughness: 1, metalness: 1, envMapIntensity: 0.55 }));
     floor.receiveShadow = true; floor.position.y = -0.045; this.root.add(floor); // the armour lies flush over it
     this.floorLight = { uMask: { value: mask }, uTime: { value: 0 }, uLit: { value: new T.Vector3() }, uGold: { value: 0 }, uWave: { value: new T.Vector4() }, uCharge: { value: 0 }, uTintA: { value: RELAY_TINT[0] }, uTintB: { value: RELAY_TINT[1] }, uTintC: { value: new T.Color(0.06, 0.62, 1.05) } }; // bluer than the machine itself: cyan on the floor means KILO's line
     const light = new T.Mesh(flat, new T.ShaderMaterial({ uniforms: this.floorLight, transparent: true, depthWrite: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }', fragmentShader: FLOOR_LIGHT }));

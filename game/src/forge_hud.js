@@ -21,7 +21,7 @@ export class ForgeHud {
         <div class="hint panel" hidden></div>
       </section>
       <section class="title" hidden>
-<p class="pitch"><b>Loop the bugs.</b><b>Light the relays.</b><b>Wake the star.</b></p>
+<p class="pitch"><b>Loop the bugs.</b><b>Dodge the spikes.</b><b>Wake the star.</b></p>
         <div class="actions"><button class="start" data-act="start">START</button><div class="keys" role="img" aria-label="Move with the arrow keys">${ARROW(0)}${ARROW(-90)}${ARROW(180)}${ARROW(90)}</div></div><p class="rule"><b>60 seconds</b>Arrow keys only</p>
       </section>
       <section class="results" hidden></section>

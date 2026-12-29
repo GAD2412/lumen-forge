@@ -89,7 +89,7 @@ export class StarReactor {
     this.star.update(time, this.heat);
     this.star.root.position.y = -0.75 + this.heat * 0.12;
     this.star.root.scale.setScalar(1 + Math.max(0, this.heat - 1) * 1.6);
-    this.light.intensity = 3 + this.heat * 21;
+    this.light.intensity = 2 + this.heat * this.heat * 17; // it floods the deck only once it burns
     const beam = this.beamGlow.uniforms.uPower; beam.value += ((ignited ? 1.5 : ready ? 0.7 : live === 3 ? 0.35 : 0) - beam.value) * k;
     this.beam.visible = beam.value > 0.01;
   }

@@ -35,7 +35,7 @@ export class LumenForge {
   goTitle() { this.screen = 'title'; this.view.reset(); this.scene.show('title'); this.hud.show('title'); this.hud.setBest(this.best); this.sound.setHum(0, 1); this.sound.play(-1); }
 
   start(seed = Math.floor(Math.random() * 2 ** 31)) {
-    this.world.reset(seed); this.view.reset(); this.scene.show(null); this.hud.show('play'); this.screen = 'play'; this.running = false; this.debt = 0; this.after = 0; this.bowledAt = -9; this.told = [0, 0, 0]; this.paused = false; this.hud.el.pause.hidden = true;
+    this.world.reset(seed); this.view.reset(); this.scene.show(null); this.hud.show('play'); this.screen = 'play'; this.running = false; this.debt = 0; this.after = 0; this.bowledAt = -9; this.told = [0, 0, 0]; this.reasons = 0; this.paused = false; this.hud.el.pause.hidden = true;
     this.sound.wake(); this.sound.cue('start'); this.sound.play(0); this.hud.say('Hold an arrow key to begin.');
   }
 
@@ -99,7 +99,7 @@ export class LumenForge {
         above.y -= innerHeight * 0.07; below.y += innerHeight * 0.075; const spot = above.y > innerHeight * 0.26 && (below.y > innerHeight * 0.77 || far(above) > far(below)) ? above : { x: below.x, y: Math.min(innerHeight * 0.77, below.y) };
         this.besideKilo(spot, innerWidth * 0.2);
         const paid = `+${e.points.toLocaleString('en-US')}`, ink = living ? '#ffd27a' : '#a9f6ff'; if (n === 1) { hud.pop(paid, spot, ink, 0.8); if (living) this.slow = 0.03; break; } // one bug is a small thing: no headline
-        hud.makeWay(); hud.pop(`${n} CAUGHT`, spot, ink, 1 + Math.min(0.5, n / 12), paid, [living && e.power > 1 ? `GOLD ×${e.power}` : '', n >= 3 ? `GROUP ×${groupFactor(n)}` : ''].filter(Boolean).join('  '));
+        hud.makeWay(); hud.pop(`${n} CAUGHT`, spot, ink, 1 + Math.min(0.5, n / 12), paid, (this.reasons += 1) > 4 ? '' : [living && e.power > 1 ? `GOLD ×${e.power}` : '', n >= 3 ? `GROUP ×${groupFactor(n)}` : ''].filter(Boolean).join('  '));
         if (n >= 4 || living) this.slow = 0.055; break;
       }
       case 'relay': this.slow = 0.07; hud.say(`Relay restored. ${e.live} of 3.`); break;

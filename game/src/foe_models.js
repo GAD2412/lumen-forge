@@ -126,7 +126,7 @@ export class StingerModel extends FoeModel {
     const { body } = this, fly = joint(body, 0, 0.95, 0), kit = new Kit(), hull = new Shell(0.4, 0.36, 0.46, 2.3); this.fly = fly;
     kit.add(m.crimson, hull.geometry(34, 22));
     kit.add(m.rubber, hull.band([[0, 0.98], [Math.PI / 2, 1.0], [Math.PI, 1.0], [-Math.PI / 2, 1.0]], 0.13, 0.02, 40));
-    kit.add(m.rubber, cone(0.23, 0.3, 18), { p: [0, -0.03, 0.5], r: [Math.PI / 2, 0, 0] }).add(m.orange, cone(0.135, 1.05, 18), { p: [0, -0.03, 1.0], r: [Math.PI / 2, 0, 0] });
+    kit.add(m.rubber, cone(0.23, 0.3, 18), { p: [0, -0.03, 0.5], r: [Math.PI / 2, 0, 0] }).add(m.steel, cone(0.135, 1.05, 18), { p: [0, -0.03, 1.0], r: [Math.PI / 2, 0, 0] }).add(m.orange, cone(0.05, 0.36, 14), { p: [0, -0.03, 1.4], r: [Math.PI / 2, 0, 0] }); // a steel lance with a red-hot point: glowing all along, it looked like a tongue
     for (const z of [0.5, 0.68]) kit.add(m.steel, hoop(0.215 - (z - 0.5) * 0.45, 0.035, 26, 8), { p: [0, -0.03, z] });
     glare(kit, m, 0.17, 0.2, 0.3, 0.145);
     for (const [y, z, h, lean] of [[0.38, 0.08, 0.42, -0.5], [0.4, -0.18, 0.5, -0.75], [0.3, -0.4, 0.42, -1.05]]) kit.add(m.rubber, cone(0.09, h, 10), { p: [0, y, z], r: [lean, 0, 0] });

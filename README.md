@@ -2,13 +2,13 @@
 
 [![make.fun · u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31](https://make.fun/badge/u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31.svg)](https://make.fun/bounty/u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31?utm_source=github&utm_medium=readme&utm_campaign=u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31)
 
-**Loop the bugs. Light the relays. Wake the star.** A 60-second 3D arcade game for the arrow keys.
+**Loop the bugs. Dodge the spikes. Wake the star.** A 60-second 3D arcade game for the arrow keys.
 
 ![The title screen of LUMEN FORGE](screenshots/1-title.jpg)
 
 KILO, a small star-forging robot, trails a line of plasma. Close the line into a loop and every machine inside is caught. Loop a dark relay together with machines and it comes back to life. Light the relays, tear the armour off ECLIPSE, then circle the star before the minute is up. Lighting the star is the win, and nobody can take it back.
 
-![KILO closes a loop through the golden conduit between two anchors: eight machines caught, a mine and a stinger left outside](screenshots/2-play.jpg)
+![KILO closes a loop through the golden conduit between two anchors: seven machines caught, a mine and a stinger left outside](screenshots/2-play.jpg)
 
 ## Who is who
 

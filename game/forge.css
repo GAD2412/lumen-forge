@@ -76,7 +76,7 @@ html, body { height: 100%; overflow: hidden; background: #050914; }
 
 .title { background: radial-gradient(ellipse 46% 56% at 6% 88%, rgba(5, 9, 22, .9) 30%, rgba(5, 9, 22, .55) 62%, transparent 100%); }
 .pitch b { display: block; font-size: 2.9em; line-height: 1.12; font-weight: 800; text-shadow: 0 .05em 0 #0a1024, 0 0 .4em #050914; }
-.pitch b:nth-child(1) { color: var(--cyan); } .pitch b:nth-child(2) { color: var(--ivory); } .pitch b:nth-child(3) { color: var(--amber); }
+.pitch b:nth-child(1) { color: var(--cyan); } .pitch b:nth-child(2) { color: #ff6a5a; } .pitch b:nth-child(3) { color: var(--amber); }
 .actions + .rule { margin-top: 1em; padding: 0; background: none; font-size: 1.5em; } .actions + .rule b { display: inline; margin-right: .5em; }
 
 /* ---- results ---- */

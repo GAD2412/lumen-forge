@@ -3,7 +3,7 @@ import * as T from '../vendor/three.min.js';
 import { Kit, joint } from './part_kit.js';
 import { KiloRobot } from './kilo_robot.js';
 import { HeroStar, LivingStar } from './star_reactor.js';
-import { ScarabModel, makeMarkers } from './foe_models.js';
+import { ScarabModel, StingerModel, makeMarkers } from './foe_models.js';
 import { RELAY } from './forge_rules.js';
 import { RELAY_INK } from './relay_machines.js';
 
@@ -67,11 +67,12 @@ function thread(points, radius) {
 
 /**
  * The three pictures around a run, all staged in the forge itself: KILO ropes the scarabs, the scarabs rope KILO, or the
- * star burns. `eye`, `look`: the camera. `kilo`: x, z, size, turn. `bugs`: x, z, turn, size, height.
+ * star burns. `eye`, `look`: the camera. `kilo`: x, z, size, turn. `bugs`: x, z, turn, size, height. `threat`: the stinger
+ * diving at him from behind his catch: x, y, z, turn, size.
  */
 const STAGES = {
   title: {
-    eye: [-1.6, 4.7, 12.4], look: [-1.6, 1.3, 0], sky: [5.4, 4.4, -26, 2.2], kilo: [1.36, 1.9, 1.3, -0.62], loop: [-0.96, 3.15, 1.62, 1.34], live: [0, 1],
+    eye: [-1.6, 4.7, 12.4], look: [-1.6, 1.3, 0], sky: [5.4, 4.4, -26, 2.2], kilo: [1.36, 1.9, 1.3, -0.62], loop: [-0.96, 3.15, 1.62, 1.34], live: [1], threat: [-0.8, 0.35, 0.9, 0.7, 1.2],
     bugs: [[-1.55, 3.62, 0.35, 0.8], [-0.35, 3.78, -0.12, 0.9], [-1.05, 2.75, 0.15, 0.8], [0.04, 2.75, -0.3, 0.78], [-1.88, 2.65, 0.5, 0.66]],
   },
   lost: {
@@ -95,6 +96,7 @@ export class TitleScene {
     this.star = new HeroStar(m, 2.2); this.root.add(this.star.root);
     this.prize = new LivingStar(0.25, { corona: 8.5, rays: 12, gain: 1.35, haze: 1.1 }); this.root.add(this.prize.root);
     const marks = makeMarkers(); this.bugs = STAGES.title.bugs.map(() => { const b = new ScarabModel(m, marks); this.root.add(b.root); return b; });
+    this.threat = new StingerModel(m, marks); this.root.add(this.threat.root);
     this.warm = new T.PointLight(0xff6a9a, 0, 30, 1.2); this.root.add(this.warm);
     this.floor = new T.MeshBasicMaterial({ color: new T.Color(0.1, 0.85, 0.5), transparent: true, opacity: 0.5, blending: T.AdditiveBlending, depthWrite: false });
     this.time = 0; this.mode = null; this.heat = 1; this.dust = 0; this.next = 0;
@@ -106,7 +108,7 @@ export class TitleScene {
     if (!mode) { this.stage.camera.fov = 24; this.stage.camera.updateProjectionMatrix(); view.kilo.root.visible = view.halo.visible = view.shadow.visible = true; this.stage.bloom.strength = 0.24; view.forge.relays.forEach((r) => { r.badge.visible = true; }); return; }
     this.stage.bloom.strength = mode === 'title' ? 0.24 : 0.16; view.forge.relays.forEach((r) => { r.badge.visible = false; });
     view.kilo.root.visible = view.halo.visible = view.shadow.visible = false; view.trail.floor.mesh.visible = view.trail.curtain.mesh.visible = false; view.eclipse.root.visible = false; view.marks.show(null, 0); view.fields.show([], 0, 0); view.ties.show(null, null, 0); view.edge.show(null, 0); view.flash.promise(null); view.orbs.clear(); view.cast.clear();
-    this.hero.resetPose(); this.word.root.visible = mode === 'title'; this.prize.root.visible = mode === 'won';
+    this.hero.resetPose(); this.word.root.visible = this.threat.root.visible = mode === 'title'; this.prize.root.visible = mode === 'won';
     if (mode === 'title') view.forge.snap([0, 1, 2].map((i) => this.lit(i)));
     this.layout();
   }
@@ -147,7 +149,9 @@ export class TitleScene {
     this.heat += ((mode === 'lost' || mode === 'held' ? 0.12 : 1) - this.heat) * (1 - Math.exp(-dt * 3)); this.star.update(t, this.heat); this.warm.intensity = 16 * this.heat;
     if (this.line) this.line.uniforms.uTime.value = t;
     if (mode === 'title') {
-      this.word.update(t); hero.poseHaul(dt); this.floor.opacity = 0.7 + 0.12 * Math.sin(t * 5);
+      const [x, y, z, turn, size] = c.threat, { threat } = this, near = 0.5 + 0.5 * Math.sin(t * 1.7);
+      threat.place({ kind: 'stinger', x: x + near * 0.25, z: z + near * 0.4, face: turn, age: 9, stun: 0, seed: 0.3, state: 'dash', clock: 0 }, t); threat.ring.visible = false; threat.root.position.y = y + Math.sin(t * 5) * 0.05; threat.root.scale.setScalar(size);
+      this.word.update(t); hero.poseHaul(dt); hero.setMood('wow'); this.floor.opacity = 0.7 + 0.12 * Math.sin(t * 5);
       if ((this.next -= dt) < 0) { this.next = 0.16; const a = Math.random() * 6; view.orbs.send({ x: c.loop[0] * 0.4 + Math.cos(a) * 0.7, z: c.loop[1] - 3.4 }, { x: 0, y: 1.3, z: -RELAY.orbit }, 0, RELAY_INK[0]); } // their light wakes the first relay
       if (Math.random() < 0.6) view.sparks.burst(this.grip.x, this.grip.y, this.grip.z + 0.1, 1, 1.6, SPARK, { life: 0.6, size: 0.022 });
     } else if (mode === 'won') { hero.poseVictory(dt); hero.arms[1].hand.getWorldPosition(this.prize.root.position); this.prize.root.position.y += 0.5; this.prize.root.position.z += 0.1; this.prize.update(t * 1.6, 1); } else if (mode === 'held') { hero.run(dt, { vx: 0, vz: 0 }); hero.root.rotation.y = c.kilo[3]; } else hero.poseTied(dt);
