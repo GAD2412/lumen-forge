@@ -44,6 +44,7 @@ export function makeMaterials() {
     darkBrass: withRim(standard({ color: 0x8f6430, roughness: 0.55, roughnessMap: brassWear, metalness: 1, envMapIntensity: 1.1 }), 0xffb04a, 0.12, 3),
     graphite: withRim(standard({ color: 0x39435a, roughness: 0.62, roughnessMap: castWear, metalness: 0.72, envMapIntensity: 1.05 }), 0x5fb8ff, 0.3, 2.8),
     steel: withRim(standard({ color: 0x59657f, roughness: 0.46, roughnessMap: castWear, metalness: 0.85, envMapIntensity: 1.2 }), 0x9fc4ff, 0.3, 2.6),
+    ink: new T.MeshBasicMaterial({ color: 0x0a0722 }),
     lampEye: standard({ color: 0xfff3d6, roughness: 0.25, metalness: 0, emissive: 0xffe2b0, emissiveIntensity: 0.16 }),
     armour: standard({ color: 0x3a4766, roughness: 0.52, roughnessMap: castWear, metalness: 0.7, envMapIntensity: 0.9 }), armourDark: standard({ color: 0x28324c, roughness: 0.66, roughnessMap: castWear, metalness: 0.65, envMapIntensity: 0.8 }),
     copper: withRim(standard({ color: 0xd9743c, roughness: 0.38, roughnessMap: brassWear, metalness: 1, envMapIntensity: 1.3 }), 0xff9a5c, 0.25, 2.6),

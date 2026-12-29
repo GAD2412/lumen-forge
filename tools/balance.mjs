@@ -4,14 +4,19 @@ import { ForgeWorld } from '../game/src/forge_world.js';
 import { Autopilot, SKILL } from '../game/src/autopilot.js';
 import { STEP } from '../game/src/forge_rules.js';
 
-const RUNS = Number(process.argv[2] ?? 60);
+// OPT='{"gates":false}' switches a part off; FROM=7001 picks the first seed; ONLY=novice,hub picks styles; JSON=file keeps every run.
+const RUNS = Number(process.argv[2] ?? 60), FROM = Number(process.env.FROM ?? 1), OPT = JSON.parse(process.env.OPT ?? '{}');
 
 const PILOTS = {
   idle: () => ({ decide: () => ({ x: 0, z: 0 }) }),
   // The exploits worth fearing: circling the rim, and circling the star over the conduits.
-  rim: () => ({ decide: (w) => orbit(w, 8.4) }),
+  rim: () => ({ decide: (w) => orbit(w, 8) }),
   hub: () => ({ decide: (w) => orbit(w, 3.6) }),
-  tiny: () => ({ decide: (w) => orbit({ kilo: { x: w.kilo.x, z: w.kilo.z - 4 } }, 1.3) }),
+  mid: () => ({ decide: (w) => orbit(w, 4.6) }),
+  lap: () => ({ decide: (w) => orbit(w, 5) }),
+  wide: () => ({ decide: (w) => orbit(w, 5.4) }),
+  spin: () => { let t = 0; return { decide: (w, dt) => { t += dt; const a = Math.round((t * 7.8 / 2.4) / (Math.PI / 4)) * (Math.PI / 4); return { x: Math.round(Math.cos(a)), z: Math.round(Math.sin(a)) }; } }; },
+  mash: (seed) => { let s = seed, t = 0, d = { x: 0, z: 0 }; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); return { decide: (w, dt) => { if ((t -= dt) <= 0) { t = 0.15 + r() * 0.4; d = { x: Math.floor(r() * 3) - 1, z: Math.floor(r() * 3) - 1 }; } return d; } }; },
   novice: (seed) => new Autopilot(SKILL.novice, seed),
   regular: (seed) => new Autopilot(SKILL.regular, seed),
   expert: (seed) => new Autopilot(SKILL.expert, seed),
@@ -28,6 +33,7 @@ export function playRun(pilot, seed, options) {
   while (!world.over) {
     const d = pilot.decide(world, STEP);
     world.step(STEP, d.x, d.z);
+    if (world.thirdAt === undefined && world.powered === 3) world.thirdAt = world.time;
     world.events.length = 0;
   }
   return world;
@@ -37,7 +43,7 @@ const pct = (list, p) => [...list].sort((a, b) => a - b)[Math.min(list.length - 
 const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 
 function row(name, make, options) {
-  const worlds = Array.from({ length: RUNS }, (_, i) => playRun(make(i * 97 + 11), i + 1, options));
+  const worlds = Array.from({ length: RUNS }, (_, i) => playRun(make((FROM + i) * 97 + 11), FROM + i, options));
   const get = (f) => worlds.map(f);
   const share = (f) => `${Math.round((100 * worlds.filter(f).length) / RUNS)}%`;
   const firsts = get((w) => w.stats.firstCapture).filter((v) => v !== null);
@@ -45,8 +51,8 @@ function row(name, make, options) {
     style: name, 'score p10': pct(get((w) => w.score), 0.1), p50: pct(get((w) => w.score), 0.5), p90: pct(get((w) => w.score), 0.9),
     secs: mean(get((w) => w.time)).toFixed(0), survive: share((w) => w.survived), hits: mean(get((w) => w.stats.hits)).toFixed(1),
     first: firsts.length ? pct(firsts, 0.5).toFixed(1) : '-', caught: mean(get((w) => w.stats.captured)).toFixed(0), chain: mean(get((w) => w.stats.bestChain)).toFixed(1),
-    relays: mean(get((w) => w.relaysLive)).toFixed(1), 'all 3': share((w) => w.relaysLive === 3), boss: share((w) => w.guardianDown), ignite: share((w) => w.ignited),
-    living: `${Math.round(100 * mean(get((w) => w.stats.living / Math.max(1, w.stats.circuits))))}%`,
+    gates: mean(get((w) => w.powered)).toFixed(1), third: pct(get((w) => w.thirdAt ?? 60), 0.5).toFixed(0), boss: share((w) => w.guardianDown), ignite: share((w) => w.ignited),
+    golden: `${Math.round(100 * mean(get((w) => w.stats.golden / Math.max(1, w.stats.circuits))))}%`, 'a loop': mean(get((w) => w.stats.captured / Math.max(1, w.stats.circuits))).toFixed(2), biggest: mean(get((w) => w.stats.largest)).toFixed(1), scores: get((w) => w.score),
   };
 }
 
@@ -60,11 +66,8 @@ function inWorker(name, options) {
 
 if (!isMainThread && workerData?.name) parentPort.postMessage(row(workerData.name, PILOTS[workerData.name], workerData.options));
 else if (import.meta.url === `file://${encodeURI(process.argv[1])}`) {
-  const [all, plain] = await Promise.all([
-    Promise.all(Object.keys(PILOTS).map((name) => inWorker(name))),
-    Promise.all(['regular', 'expert'].map((name) => inWorker(name, { conduits: false }))),
-  ]);
-  console.table(all);
-  console.log('Same pilots with the Living Circuit switched off:');
-  console.table(plain);
+  const names = process.env.ONLY?.split(',') ?? Object.keys(PILOTS), rows = await Promise.all(names.map((name) => inWorker(name, OPT)));
+  console.table(rows.map(({ scores, ...r }) => r));
+  const of = (name) => rows.find((r) => r.style === name)?.scores, beats = (a, b) => of(a) && of(b) && console.log(`${a} over ${b}: ${Math.round((100 * of(a).filter((v, i) => v > of(b)[i]).length) / RUNS)}%`);
+  beats('regular', 'novice'); beats('expert', 'regular'); beats('novice', 'hub');
 }

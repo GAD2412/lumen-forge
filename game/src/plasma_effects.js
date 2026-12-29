@@ -1,6 +1,6 @@
 // Plasma and impact: the drawn trail, the closing circuit, sparks, shock rings and the guardian's warnings. All pooled.
 import * as T from '../vendor/three.min.js';
-import { ECLIPSE, POWER, TRAIL } from './forge_rules.js';
+import { ECLIPSE, GATE, TRAIL } from './forge_rules.js';
 import { beamMaterial } from './star_reactor.js';
 
 const TAU = Math.PI * 2;
@@ -39,7 +39,7 @@ class Strip {
 export class PlasmaTrail {
   constructor(scene) {
     this.uniforms = { uTime: { value: 0 }, uPower: { value: 0 } };
-    const tint = 'uniform float uTime; uniform float uPower; varying vec3 vD; vec3 hue(){ return vec3(0.1,0.78,1.0); } /* always cyan: gold belongs to the conduits */';
+    const tint = 'uniform float uTime; uniform float uPower; varying vec3 vD; vec3 hue(){ return vec3(0.1,0.78,1.0); } /* always cyan: gold belongs to the gates */';
     this.floor = new Strip(scene, 460, false, `${tint} void main(){ float d = abs(vD.x), life = 1.0 - smoothstep(0.74, 1.0, vD.y);
       float flow = 0.72 + 0.28 * sin(vD.z * 7.0 - uTime * 19.0) * sin(vD.z * 2.3 + uTime * 5.0), wob = 0.1 * sin(vD.z * 9.0 - uTime * 24.0);
       float core = smoothstep(0.3, 0.05, abs(vD.x + wob)), glow = pow(max(0.0, 1.0 - d), 1.8), flick = mix(1.0, step(0.35, fract(sin(floor(vD.z * 5.0) * 91.7) * 43.1 + uTime * 3.0)), smoothstep(0.7, 0.95, vD.y));
@@ -54,7 +54,7 @@ export class PlasmaTrail {
     this.head.x = spool.x; this.head.z = spool.z; this.head.s = world.headS;
     const at = (i) => { if (i >= n) return this.head; const p = trail[i], o = this.slot; o.x = p.x; o.z = p.z; o.s = p.s; o.age = Math.min(1, Math.max(0, 1 - (world.trailEnd(p) - world.time) / TRAIL.life)); return o; };
     const count = n > 0 ? n + 1 : 0;
-    this.floor.lay(count, at, 0.3); this.curtain.lay(count, at, 0.27);
+    this.floor.lay(count, at, 0.46); this.curtain.lay(count, at, 0.34);
   }
 }
 
@@ -93,7 +93,7 @@ export class SparkPool {
   }
 }
 
-/** Short flat rings that race outward: captures, relays, hits. */
+/** Short flat rings that race outward: captures, gates, hits. */
 export class ShockRings {
   constructor(scene, n = 14) {
     const g = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
@@ -116,13 +116,13 @@ const FILL_MAX = 512; // corners: a line of the longest life KILO can fly, with 
 
 /**
  * The closed circuit: the region fills with mint, a pulse of light runs once round its real boundary, then the line snaps
- * tight around the catch. Sides drawn by KILO stay cyan; sides lent by the conduits are gold.
+ * tight around the catch. Sides drawn by KILO stay cyan; the side a golden gate lends is gold.
  */
 export class CircuitFlash {
   constructor(scene, n = 4) {
     this.scene = scene;
     this.pool = Array.from({ length: n + 1 }, () => {
-      const uniforms = { uT: { value: 1 }, uC: { value: new T.Color() }, uMid: { value: new T.Vector3() }, uBad: { value: 0 }, uA: { value: 0.8 } };
+      const uniforms = { uT: { value: 1 }, uC: { value: new T.Color() }, uMid: { value: new T.Vector3() }, uA: { value: 0.8 } };
       // Painted, not added: it darkens the floor to deep teal, so the machines on it stand out instead of dissolving in light.
       const corners = new Float32Array(FILL_MAX * 3).fill(0.045), shape = new T.BufferGeometry(); shape.setAttribute('position', new T.BufferAttribute(corners, 3).setUsage(T.DynamicDrawUsage)); shape.setIndex(new T.BufferAttribute(new Uint16Array(FILL_MAX * 3), 1).setUsage(T.DynamicDrawUsage));
       const fill = new T.Mesh(shape, additive({ blending: T.NormalBlending, uniforms, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }', fragmentShader: `uniform float uT; uniform vec3 uC; uniform vec3 uMid; uniform float uA; varying vec3 vP;
@@ -131,8 +131,8 @@ export class CircuitFlash {
           gl_FragColor = vec4(uC * (0.3 + flash * 0.4 + lattice * 0.24 + edge * 0.4), uA * (1.0 - smoothstep(0.6, 1.0, uT))); }` }));
       fill.renderOrder = 1; fill.frustumCulled = false; fill.visible = false; scene.add(fill);
       const holder = new T.Group(); scene.add(holder);
-      const rope = new Strip(holder, 480, false, `uniform float uT; uniform float uBad; varying vec3 vD; void main(){ float c = smoothstep(0.45, 0.0, abs(vD.x)), run = uT * 2.1 - vD.z; float pulse = smoothstep(0.16, 0.0, abs(run - 0.05)) + 0.35 * step(0.0, run);
-        vec3 side = mix(mix(vec3(0.12,0.85,1.1), vec3(1.7,0.95,0.25), step(0.5, vD.y)), vec3(1.6,0.2,0.12), uBad); gl_FragColor = vec4((side * (1.0 - abs(vD.x)) * 1.5 + vec3(1.6) * c * (0.35 + pulse)) * (1.0 - uT * uT), 1.0); }`, uniforms);
+      const rope = new Strip(holder, 480, false, `uniform float uT; varying vec3 vD; void main(){ float c = smoothstep(0.45, 0.0, abs(vD.x)), run = uT * 2.1 - vD.z; float pulse = smoothstep(0.16, 0.0, abs(run - 0.05)) + 0.35 * step(0.0, run);
+        vec3 side = mix(vec3(0.12,0.85,1.1), vec3(1.7,0.95,0.25), step(0.5, vD.y)); gl_FragColor = vec4((side * (1.0 - abs(vD.x)) * 1.5 + vec3(1.6) * c * (0.35 + pulse)) * (1.0 - uT * uT), 1.0); }`, uniforms);
       rope.mesh.visible = false; rope.mesh.renderOrder = 4;
       return { uniforms, fill, holder, rope, t: 1, mid: { x: 0, z: 0 } };
     });
@@ -150,12 +150,12 @@ export class CircuitFlash {
   /** A faint pool of mint where a loop is about to shut, so what it will take can be read at a glance. */
   promise(poly, time) { const { soon } = this; soon.fill.visible = Boolean(poly); if (!poly) return; if (poly !== soon.poly) { soon.poly = poly; this.pour(soon, poly); } soon.uniforms.uT.value = 0.3; soon.uniforms.uA.value = 0.5 + 0.12 * Math.sin(time * 9); }
 
-  /** `lent`: how many of the last corners start a side that a conduit lent. `good` false is a spoiled region. */
-  fire(poly, hex, lent = 0, good = true) {
+  /** `gold`: the last side, from the last corner back to the first, is a golden gate. */
+  fire(poly, hex, gold = false) {
     const f = this.pool[this.next]; this.next = (this.next + 1) % this.pool.length;
     const { x, z, reach } = this.pour(f, poly);
-    f.rope.lay(poly.length + 1, (i) => { const p = poly[i % poly.length]; return { x: p.x - x, z: p.z - z, age: lent > 0 && i >= poly.length - lent ? 1 : 0, s: i / poly.length }; }, 0.24);
-    f.holder.position.set(x, 0.05, z); f.holder.scale.setScalar(1); f.squeeze = good; f.uniforms.uBad.value = good ? 0 : 1;
+    f.rope.lay(poly.length + 1, (i) => { const p = poly[i % poly.length]; return { x: p.x - x, z: p.z - z, age: gold && i >= poly.length - 1 ? 1 : 0, s: i / poly.length }; }, 0.34);
+    f.holder.position.set(x, 0.05, z); f.holder.scale.setScalar(1);
     f.uniforms.uC.value.set(hex); f.t = 0;
     return { x, z, reach };
   }
@@ -164,13 +164,13 @@ export class CircuitFlash {
     for (const f of this.pool) {
       if (!f.fill.visible) continue;
       f.t += dt / 0.95; f.uniforms.uT.value = Math.min(1, f.t);
-      if (f.squeeze) f.holder.scale.setScalar(1 - 0.88 * Math.max(0, Math.min(1, (f.t - 0.5) * 2.4)) ** 2);
+      f.holder.scale.setScalar(1 - 0.88 * Math.max(0, Math.min(1, (f.t - 0.5) * 2.4)) ** 2);
       if (f.t >= 1) f.fill.visible = f.rope.mesh.visible = false;
     }
   }
 }
 
-/** The side a conduit lends: arrows of white gold run along it from the crossing back to the first anchor. It is painted, not added, so it stays a hard gold edge beside KILO's glowing line. */
+/** The side a gate lends: arrows of white gold run along it from where KILO comes back to where he left. It is painted, not added, so it stays a hard gold edge beside KILO's glowing line. */
 export class GoldEdge {
   constructor(scene) {
     this.uniforms = { uTime: { value: 0 } };
@@ -179,16 +179,16 @@ export class GoldEdge {
     this.strip.mesh.position.y = 0.05; this.strip.mesh.renderOrder = 3; this.strip.mesh.visible = false;
   }
 
-  /** `poly` ends with the corners the conduits lend; the side runs on to its first corner. */
+  /** The side runs from the last corner of `poly` back to its first. */
   show(preview, time) {
-    const { strip } = this, n = preview?.lent ?? 0; strip.mesh.visible = n > 0; if (n === 0) return;
-    const { poly } = preview, from = poly.length - n, s = [0]; for (let i = 1; i <= n; i += 1) { const a = poly[from + i - 1], b = poly[(from + i) % poly.length]; s.push(s[i - 1] + Math.hypot(b.x - a.x, b.z - a.z)); }
-    this.uniforms.uTime.value = time; strip.lay(n + 1, (i) => { const p = poly[(from + i) % poly.length]; return { x: p.x, z: p.z, age: 0, s: s[i] }; }, 0.42);
+    const { strip } = this, on = Boolean(preview) && preview.gate >= 0; strip.mesh.visible = on; if (!on) return;
+    const { poly } = preview, a = poly[poly.length - 1], b = poly[0], long = Math.hypot(b.x - a.x, b.z - a.z);
+    this.uniforms.uTime.value = time; strip.lay(2, (i) => ({ x: (i ? b : a).x, z: (i ? b : a).z, age: 0, s: i * long }), 0.5);
   }
 }
 
 /**
- * The two ends of a Living Circuit. A gold post in a column of light stands where the line is tied to a live conduit; the
+ * The two ends of a gold side. A gold post in a column of light stands where the line is tied to a gate; the
  * dashed one is where crossing now would close a catch, with a dotted line to it from KILO.
  */
 export class AnchorMarks {
@@ -212,10 +212,10 @@ export class AnchorMarks {
 
   /** `ends` are the two anchors of the circuit that has just closed; they stay lit while its region fades. */
   show(world, preview, time, ends = []) {
-    const ties = world ? [...ends, ...world.anchors.slice(-2).filter((a) => !ends.some((e) => Math.hypot(e.x - a.x, e.z - a.z) < 0.6))] : []; // never two lights on one spot
+    const ties = !world ? [] : ends.length ? ends : world.anchors.slice(-1).map((a) => ({ ...world.tieAt(a), born: a.born }));
     this.nodes.forEach((n, i) => {
       const a = ties[i]; n.root.visible = Boolean(a); if (!a) return;
-      const left = a.born + world.hold - world.time; // it blinks before it lets go
+      const left = a.born + GATE.hold - world.time; // it blinks before it lets go
       n.root.position.set(a.x, 0, a.z); n.uniforms.uTime.value = time; n.uniforms.uPower.value = left < 1.4 ? 0.25 + 0.75 * Math.abs(Math.sin(time * 11)) : 1; n.light.value = 0.26 * n.uniforms.uPower.value; n.pin.position.y = 0.72 + 0.07 * Math.sin(time * 5); n.pin.rotation.y = time * 2.4;
     });
     const { target, link } = this; target.root.visible = link.visible = Boolean(preview); if (!preview) return;
@@ -224,39 +224,7 @@ export class AnchorMarks {
   }
 }
 
-/** What GRAVITY and TEMPEST have opened on the floor: a well that winds inward, with the loop to fly round it, and a storm. */
-export class FieldMarks {
-  constructor(scene, n = 3) {
-    const flat = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), stone = new T.OctahedronGeometry(0.3, 0).scale(0.9, 1.7, 0.9);
-    this.pool = Array.from({ length: n }, () => {
-      const uniforms = { uTime: { value: 0 }, uOn: { value: 0 }, uStorm: { value: 0 }, uSize: { value: 4 } }, root = new T.Group();
-      const disc = new T.Mesh(flat, additive({ uniforms, vertexShader: PLAIN, fragmentShader: `uniform float uTime; uniform float uOn; uniform float uStorm; uniform float uSize; varying vec2 vUv;
-        float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-        void main(){ vec2 p = (vUv * 2.0 - 1.0) * uSize; float r = length(p), a = atan(p.y, p.x);
-          float arms = pow(0.5 + 0.5 * sin(a * 3.0 + log(r + 0.25) * 5.0 + uTime * 5.5), 3.0) * smoothstep(uSize, 1.2, r) * smoothstep(0.2, 0.7, r);
-          float loop = smoothstep(0.075, 0.03, abs(r - 2.35)) * smoothstep(0.2, 0.27, abs(fract(a * 2.2282 - uTime * 0.8) - 0.5));
-          vec3 well = vec3(0.62, 0.34, 1.5) * (arms * 0.55 + smoothstep(0.08, 0.0, abs(r - 0.42)) * 0.8) + vec3(1.25, 1.2, 1.5) * loop;
-          float cell = floor(a * 3.8197 + 12.0), beat = floor(uTime * 11.0), fork = h(vec2(cell, beat)); float zig = (fract(a * 3.8197 + 12.0) - 0.5) + 0.28 * sin(r * 7.0 + fork * 40.0) + 0.12 * sin(r * 17.0 + beat);
-          float bolt = smoothstep(0.07, 0.0, abs(zig)) * step(0.62, fork) * smoothstep(uSize, uSize * 0.6, r) * smoothstep(0.2, 0.9, r);
-          vec3 storm = vec3(0.1, 0.95, 1.15) * (smoothstep(0.06, 0.02, abs(r - uSize * 0.96)) * step(0.72, fract(a * 9.55 + uTime * 0.6)) + smoothstep(uSize, uSize * 0.5, r) * (0.05 + 0.05 * sin(r * 5.0 - uTime * 9.0))) + vec3(0.8, 1.5, 1.6) * bolt;
-          gl_FragColor = vec4(mix(well, storm * step(r, uSize), uStorm) * uOn, 1.0); }` }));
-      disc.position.y = 0.06; disc.renderOrder = 1; root.add(disc);
-      const crystal = new T.Mesh(stone, new T.MeshBasicMaterial({ color: new T.Color(1.15, 0.75, 2.1) })); crystal.position.y = 0.9; root.add(crystal); root.visible = false; scene.add(root);
-      return { root, disc, crystal, uniforms };
-    });
-  }
-
-  show(fields, now, time) {
-    this.pool.forEach((p, i) => {
-      const f = fields[i]; p.root.visible = Boolean(f); if (!f) return;
-      const storm = f.kind === 'tempest', size = storm ? POWER.tempest.reach : POWER.gravity.reach, left = f.until - now, age = (storm ? POWER.tempest : POWER.gravity).time - left, on = Math.min(1, age / 0.25, left / 0.4);
-      p.root.position.set(f.x, 0, f.z); p.disc.scale.setScalar(size); p.uniforms.uSize.value = size; p.uniforms.uTime.value = time; p.uniforms.uOn.value = on; p.uniforms.uStorm.value = storm ? 1 : 0;
-      p.crystal.visible = !storm; p.crystal.scale.setScalar(Math.max(0.01, on)); p.crystal.rotation.y = time * 3; p.crystal.position.y = 0.85 + 0.1 * Math.sin(time * 5);
-    });
-  }
-}
-
-/** Freed light: captured enemies become orbs that arc to the relay they feed, or home to the star. */
+/** Freed light: captured enemies become orbs that arc to the gate they raise, or home to the star. */
 export class LightOrbs {
   constructor(scene, sparks, n = 28) {
     this.sparks = sparks; const g = new T.SphereGeometry(0.17, 14, 10);
@@ -287,10 +255,10 @@ export class StrikeMarks {
     const lane = new T.PlaneGeometry(1, 18).rotateX(-Math.PI / 2).translate(0, 0, 9), disc = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
     this.uniforms = { uK: { value: 0 }, uHot: { value: 0 }, uTime: { value: 0 } };
     const laneGlow = additive({ uniforms: this.uniforms, vertexShader: PLAIN, fragmentShader: `uniform float uK; uniform float uHot; uniform float uTime; varying vec2 vUv; void main(){ float d = abs(vUv.x - 0.5) * 2.0, along = 1.0 - vUv.y; float edge = smoothstep(0.78, 0.9, d) * (1.0 - smoothstep(0.96, 1.0, d)); float chev = step(0.5, fract(along * 16.0 - d * 0.55 - uTime * 2.2)); float grow = step(along, uK * 1.25); vec3 warn = vec3(1.0,0.2,0.12) * (edge * 1.5 + chev * 0.42 * (1.0 - d * 0.4) * (0.4 + uK)) * grow; vec3 hot = vec3(1.0,0.34,0.3) * (1.0 - d) * 2.6 + vec3(2.0,1.7,1.5) * smoothstep(0.42, 0.0, d); gl_FragColor = vec4(mix(warn, hot, uHot) * (1.0 - smoothstep(0.85, 1.0, along)), 1.0); }` });
-    const discGlow = additive({ uniforms: this.uniforms, vertexShader: PLAIN, fragmentShader: `uniform float uK; uniform float uHot; uniform float uTime; varying vec2 vUv; void main(){ vec2 p = vUv * 2.0 - 1.0; float r = length(p), a = atan(p.y, p.x); float rim = smoothstep(0.07, 0.0, abs(r - 0.92)), dash = step(0.35, fract(a * 2.5465 + uTime * 0.6)); float fill = smoothstep(uK, uK - 0.06, r) * 0.42; vec3 warn = vec3(1.0,0.26,0.1) * (rim * (0.7 + dash * 1.2) + fill); vec3 hot = vec3(1.7,0.8,0.35) * (1.0 - smoothstep(0.7, 1.0, r)); gl_FragColor = vec4(mix(warn, hot, uHot) * step(r, 1.0), 1.0); }` });
+    const discGlow = additive({ uniforms: this.uniforms, vertexShader: PLAIN, fragmentShader: `uniform float uK; uniform float uHot; uniform float uTime; varying vec2 vUv; void main(){ vec2 p = vUv * 2.0 - 1.0; float r = length(p), a = atan(p.y, p.x); float rim = smoothstep(0.07, 0.0, abs(r - 0.92)), dash = step(0.35, fract(a * 2.5465 + uTime * 0.6)); float fill = smoothstep(uK, uK - 0.06, r) * 0.42; vec3 warn = vec3(1.0,0.26,0.1) * (rim * (0.7 + dash * 1.2) + fill); vec3 hot = vec3(1.4,0.18,0.06) * (1.0 - smoothstep(0.7, 1.0, r)); gl_FragColor = vec4(mix(warn, hot, uHot) * step(r, 1.0), 1.0); }` });
     this.lanes = Array.from({ length: ECLIPSE.lances }, () => { const m = new T.Mesh(lane, laneGlow); m.scale.x = ECLIPSE.lanceWidth * 1.5; m.position.y = 0.09; scene.add(m); return m; });
     this.discs = Array.from({ length: ECLIPSE.embers }, () => { const m = new T.Mesh(disc, discGlow); m.scale.setScalar(ECLIPSE.emberRadius); m.position.y = 0.09; scene.add(m); return m; });
-    const fire = beamMaterial(2.6, 0.8, 0.3); this.fire = fire.uniforms.uPower;
+    const fire = beamMaterial(1.7, 0.16, 0.06); this.fire = fire.uniforms.uPower;
     this.pillars = this.discs.map(() => { const m = new T.Mesh(new T.CylinderGeometry(ECLIPSE.emberRadius * 0.75, ECLIPSE.emberRadius * 0.95, 5, 28, 1, true), fire); m.position.y = 2.5; scene.add(m); return m; });
     this.show(null, 0);
   }

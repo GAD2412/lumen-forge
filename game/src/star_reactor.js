@@ -47,7 +47,7 @@ export class LivingStar {
   }
 }
 
-/** The well at the heart of the forge: the star burns below the floor, and eight brass blades open as relays return. */
+/** The well at the heart of the forge: the star burns below the floor, and eight brass blades open as the gates rise. */
 export class StarReactor {
   constructor(scene, m) {
     this.root = joint(scene);
@@ -80,7 +80,7 @@ export class StarReactor {
 
   snap() { this.call.value = 0; this.open = 0.34; this.heat = 0.12; this.beamGlow.uniforms.uPower.value = 0; }
 
-  /** `live` restored relays, `ignited` for the finale, `ready` when one loop round it would light it. Until then it stays a dim ember, well under the light of play. */
+  /** `live` gates that stand, `ignited` for the finale, `ready` when one loop round it would light it. Until then it stays a dim ember, well under the light of play. */
   update(dt, time, live, ignited, ready = false) {
     const k = 1 - Math.exp(-dt * 2.6); this.clock.value = time; this.call.value += ((ready ? 0.85 + 0.25 * Math.sin(time * 8) : 0) - this.call.value) * Math.min(1, dt * 8); this.invite.visible = this.call.value > 0.01;
     this.open += ((ignited || ready ? 1.36 : [0.34, 0.62, 0.94, 1.3][live]) - this.open) * k;

@@ -273,7 +273,7 @@ export class KiloRobot {
   /** In play: `vx, vz` is the ground velocity, `spin` how fast it is turning, `power` the combo energy. */
   run(dt, { vx, vz, spin = 0, power = 1, hurt = false }) {
     this.breathe(dt);
-    const speed = Math.min(1, Math.hypot(vx, vz) / 7.4), p = this.pose, ease = (k) => 1 - Math.exp(-dt * k);
+    const speed = Math.min(1, Math.hypot(vx, vz) / 7.8), p = this.pose, ease = (k) => 1 - Math.exp(-dt * k);
     p.speed += (speed - p.speed) * ease(12);
     if (speed > 0.1) { let d = (Math.atan2(vx, vz) - p.yaw) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; p.yaw += d * ease(17); p.headYaw += (Math.max(-0.6, Math.min(0.6, d * 0.9)) - p.headYaw) * ease(20); }
     else p.headYaw += (0 - p.headYaw) * ease(6);
@@ -286,8 +286,8 @@ export class KiloRobot {
     this.torso.rotation.set(0.04 * breath * idle, s * 0.12 * v, 0);
     // Turned a little toward the player's side of the screen, so the face is seen even when running away.
     let toCamera = -p.yaw % TAU; if (toCamera > Math.PI) toCamera -= TAU; if (toCamera < -Math.PI) toCamera += TAU;
-    const peek = Math.max(-1.05, Math.min(1.05, toCamera * 0.62));
-    this.head.rotation.set(-0.15 * v - 0.2 - 0.1 * Math.abs(peek) + breath * 0.02 * idle + this.recoil * 0.4, p.headYaw * 0.6 + peek - s * 0.08 * v, -p.roll * 0.6);
+    const peek = Math.max(-1.9, Math.min(1.9, toCamera * 0.75));
+    this.head.rotation.set(-0.15 * v - 0.2 - 0.1 * Math.min(1, Math.abs(peek)) + breath * 0.02 * idle + this.recoil * 0.4, p.headYaw * 0.6 + peek - s * 0.08 * v, -p.roll * 0.6);
     this.legs.forEach((l, i) => { const k = i ? -s : s, lift = i ? -c : c; l.hip.rotation.x = -k * 0.75 * v; l.foot.rotation.x = Math.max(0, lift) * 0.5 * v; l.hip.position.y = -0.16 + Math.max(0, lift) * 0.12 * v; });
     const g = Math.sin(this.gesture * Math.PI);
     this.arm(0, -s * 0.9 * v + 2.5 * g, 0.28 + 0.12 * v + 0.5 * g, 0.5 + 0.8 * v - 0.6 * g, 0.7 - 0.6 * g);
@@ -297,17 +297,16 @@ export class KiloRobot {
     this.setPower(power);
   }
 
-  /** Title: heels dug in, leaning back on a line pulled tight in both hands. */
-  poseHaul(dt) {
+  /** Title: a rodeo. Astride a bucking bug, one fist on the line, the other hand in the air. */
+  poseRide(dt) {
     this.breathe(dt);
-    const w = Math.sin(this.time * 2.1), tug = Math.max(0, Math.sin(this.time * 1.4)) ** 6;
-    this.body.position.y = -0.06; this.body.rotation.set(-0.3 - tug * 0.1, 0, -0.06);
-    this.torso.rotation.set(0.02, 0.16 + w * 0.02, 0); this.head.rotation.set(0.2 + tug * 0.08, 0.5, 0.1 + w * 0.02);
-    this.legs[0].hip.rotation.set(0.5, 0, 0.16); this.legs[0].foot.rotation.set(-0.12, 0, 0);
-    this.legs[1].hip.rotation.set(-0.62, 0, -0.16); this.legs[1].foot.rotation.set(0.86, 0, 0);
-    this.arm(0, 1.05 + tug * 0.15, -0.42, 0.75 + tug * 0.3, 0.95); this.arm(1, 1.25 + tug * 0.1, -0.12, 0.2, 0.95);
+    const w = Math.sin(this.time * 5.2), slow = Math.sin(this.time * 2.6);
+    this.body.position.y = 0; this.body.rotation.set(-0.12 + w * 0.04, 0, 0.1 + slow * 0.03);
+    this.torso.rotation.set(0, 0.1, 0); this.head.rotation.set(0.02 - w * 0.04, -0.12, 0.08 + slow * 0.04);
+    this.legs.forEach((l) => { l.hip.rotation.set(-1.0, 0, l.side * 0.95 + w * 0.04); l.foot.rotation.set(0.25, 0, 0); });
+    this.arm(0, 1.0 + w * 0.05, 0.05, 0.6, 0.95); this.arm(1, 0.1 + w * 0.08, 2.3 + slow * 0.12, 0.45, 0.15);
     this.reel.rotation.x -= dt * 9;
-    this.setMood('glee'); this.setPower(1.5 + w * 0.12);
+    this.setMood('glee'); this.setPower(1.5 + slow * 0.12);
   }
 
   /** Results, won: a small star held high. */

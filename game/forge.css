@@ -16,7 +16,7 @@ html, body { height: 100%; overflow: hidden; background: #050914; }
 /* ---- in play ---- */
 .score { position: absolute; left: 1.7em; top: 1.3em; }
 .label { font-size: 1.05em; letter-spacing: .16em; color: var(--amber); }
-.score b { display: block; font-size: 5.3em; line-height: .95; font-weight: 800; font-variant-numeric: tabular-nums; text-shadow: 0 .05em 0 #0a1024, 0 0 .4em rgba(5, 9, 20, .9); }
+.score b { display: block; font-size: 6.2em; line-height: .95; font-weight: 800; font-variant-numeric: tabular-nums; text-shadow: 0 .05em 0 #0a1024, 0 0 .4em rgba(5, 9, 20, .9); }
 .chain { margin-top: .5em; display: flex; align-items: center; gap: .7em; opacity: 0; transition: opacity .15s; }
 .chain.on { opacity: 1; }
 .chain b { font-size: 4.8em; line-height: .9; font-weight: 800; color: var(--cyan); text-shadow: 0 0 .35em rgba(54, 229, 255, .55), 0 .05em 0 #0a1024; }
@@ -25,10 +25,9 @@ html, body { height: 100%; overflow: hidden; background: #050914; }
 .chain i { display: block; width: 7.5em; height: .5em; margin-top: .35em; background: rgba(255, 255, 255, .16); }
 .chain i::after { content: ''; display: block; height: 100%; width: calc(var(--left, 0) * 100%); background: currentColor; }
 .clock { position: absolute; left: 50%; top: .55em; transform: translateX(-50%); text-align: center; }
-.clock b { display: block; font-size: 6.6em; line-height: .95; font-weight: 800; font-variant-numeric: tabular-nums; text-shadow: 0 .04em 0 #0a1024, 0 0 .3em rgba(5, 9, 20, .95); }
-.clock .unit { position: absolute; left: calc(100% + .5em); top: .95em; font-size: 1.5em; font-weight: 600; letter-spacing: .06em; text-shadow: 0 0 .5em #050914, 0 0 .2em #050914; }
+.clock b { display: block; font-size: 7.4em; line-height: .95; font-weight: 800; font-variant-numeric: tabular-nums; text-shadow: 0 .04em 0 #0a1024, 0 0 .3em rgba(5, 9, 20, .95); }
 .clock.last b { color: var(--red); animation: beat 1s infinite; }
-.clock .label { position: absolute; right: calc(100% + .9em); top: .95em; white-space: nowrap; font-size: 1.5em; font-weight: 600; letter-spacing: .06em; color: var(--ivory); text-shadow: 0 0 .5em #050914, 0 0 .2em #050914; }
+.clock .label { position: absolute; right: calc(100% + .8em); top: 1.1em; white-space: nowrap; font-size: 1.7em; font-weight: 800; letter-spacing: .04em; text-shadow: 0 0 .5em #050914, 0 0 .2em #050914; }
 @keyframes beat { 0% { transform: scale(1.22); } 45%, 100% { transform: scale(1); } }
 .strip { position: absolute; left: 0; right: 0; top: 0; height: .42em; background: rgba(8, 14, 32, .8); }
 .strip i { display: block; height: 100%; transform-origin: left; background: linear-gradient(90deg, var(--cyan), var(--amber)); }
@@ -39,10 +38,12 @@ html, body { height: 100%; overflow: hidden; background: #050914; }
 .hull i { width: 3.9em; height: 3.1em; background: var(--cyan); clip-path: polygon(16% 0, 84% 0, 100% 34%, 82% 100%, 18% 100%, 0 34%); box-shadow: inset 0 -.7em 0 rgba(0, 60, 120, .35); }
 .hull i.gone { background: rgba(255, 90, 72, .3); box-shadow: none; }
 .hull.low i:not(.gone) { background: var(--red); animation: beat .7s infinite; }
-.relays { display: flex; gap: .5em; }
-.relays span { display: grid; justify-items: center; gap: .1em; font-size: 1.2em; font-weight: 700; letter-spacing: .06em; color: #9fb0d8; text-shadow: 0 0 .5em #050914, 0 0 .2em #050914; }
-.relays .lit { color: var(--ink); }
-.relays canvas { width: 5.2em; height: 5.2em; }
+.gates { display: flex; gap: .7em; }
+.gates span { width: 3.9em; height: 3.1em; padding: .4em; display: grid; grid-template-columns: 1fr 1fr; gap: .28em; border: .22em solid #6d5a34; background: rgba(10, 14, 34, .8); }
+.gates i { background: rgba(255, 255, 255, .12); }
+.gates i.on { background: var(--amber); }
+.gates .lit { border-color: #ffe3a3; background: var(--amber); box-shadow: 0 0 1.4em rgba(255, 170, 50, .8); }
+.gates .lit i { background: #fff3d2; }
 .boss { position: absolute; left: 50%; bottom: .7em; transform: translateX(-50%); width: 42em; text-align: center; }
 .boss .label { color: #ff8aa8; font-size: 1.25em; text-shadow: 0 0 .4em #050914, 0 0 .2em #050914; }
 .boss div { margin-top: .4em; height: 1.15em; display: flex; gap: .3em; padding: .22em; background: rgba(10, 8, 24, .88); border: .12em solid rgba(255, 90, 120, .75); }
