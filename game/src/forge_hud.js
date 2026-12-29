@@ -18,7 +18,7 @@ export class ForgeHud {
         <div class="hint panel" hidden></div>
       </section>
       <section class="title" hidden>
-        <p class="tagline"><small>60-SECOND</small>BUG RODEO</p><p class="pitch"><b>Loop the bugs.</b><b>Dodge the danger.</b><b>Power the star.</b></p>
+        <p class="name">LUMEN FORGE</p><p class="pitch"><b>Loop the bugs.</b><b>Dodge the danger.</b><b>Power the star.</b></p>
         <div class="actions"><button class="start" data-act="start">START</button><div class="keys" role="img" aria-label="Move with the arrow keys">${ARROW(0)}${ARROW(-90)}${ARROW(180)}${ARROW(90)}</div></div>
       </section>
       <section class="results" hidden></section>

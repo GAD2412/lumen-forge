@@ -15,6 +15,8 @@ const LETTERS = {
   U: [0.78, [cut([[0, 1], [0, 0.18], [0.18, 0], [0.6, 0], [0.78, 0.18], [0.78, 1], [0.78 - K, 1], [0.78 - K, 0.33], [0.45, K], [0.33, K], [K, 0.33], [K, 1]])]],
   M: [1.0, [cut([[0, 0], [K, 0], [K, 0.52], [0.44, 0.2], [0.56, 0.2], [1 - K, 0.52], [1 - K, 0], [1, 0], [1, 0.94], [0.94, 1], [0.78, 1], [0.5, 0.6], [0.22, 1], [0.06, 1], [0, 0.94]])]],
   E: [0.68, [cut([[0, 0.06], [0.06, 0], [0.68, 0], [0.68, 0.19], [0.63, 0.24], [K, 0.24], [K, 0.385], [0.55, 0.385], [0.55, 0.56], [0.5, 0.61], [K, 0.61], [K, 0.76], [0.68, 0.76], [0.68, 0.95], [0.63, 1], [0, 1]])]],
+  B: [0.76, [cut([[0, 0.06], [0.06, 0], [0.6, 0], [0.76, 0.16], [0.76, 0.42], [0.67, 0.51], [0.74, 0.58], [0.74, 0.84], [0.58, 1], [0.06, 1], [0, 0.94]], [[[K, 0.23], [K, 0.4], [0.47, 0.4], [0.51, 0.36], [0.51, 0.27], [0.47, 0.23]], [[K, 0.61], [K, 0.77], [0.45, 0.77], [0.49, 0.73], [0.49, 0.65], [0.45, 0.61]]])]],
+  D: [0.8, [cut([[0, 0.06], [0.06, 0], [0.58, 0], [0.8, 0.22], [0.8, 0.78], [0.58, 1], [0.06, 1], [0, 0.94]], [[[K, 0.26], [K, 0.74], [0.46, 0.74], [0.54, 0.66], [0.54, 0.34], [0.46, 0.26]]])]],
   N: [0.8, [cut([[0, 0], [K, 0], [K, 0.56], [0.55, 0], [0.8, 0], [0.8, 1], [0.8 - K, 1], [0.8 - K, 0.44], [0.25, 1], [0.06, 1], [0, 0.94]])]],
   F: [0.68, [cut([[0, 0], [K, 0], [K, 0.36], [0.55, 0.36], [0.55, 0.55], [0.5, 0.6], [K, 0.6], [K, 0.75], [0.68, 0.75], [0.68, 0.95], [0.63, 1], [0.06, 1], [0, 0.94]])]],
   R: [0.78, [cut([[0, 0], [K, 0], [K, 0.3], [0.36, 0.3], [0.5, 0], [0.8, 0], [0.63, 0.35], [0.78, 0.5], [0.78, 0.82], [0.6, 1], [0.06, 1], [0, 0.94]], [[[K, 0.53], [K, 0.77], [0.47, 0.77], [0.52, 0.72], [0.52, 0.58], [0.47, 0.53]]])]],
@@ -32,8 +34,8 @@ export class Wordmark {
   constructor(m) {
     this.root = new T.Group();
     this.faces = [faceMaterial([1.0, 0.98, 0.9], [0.5, 0.8, 1.0]), faceMaterial([1.0, 0.74, 0.2], [0.98, 0.3, 0.03])];
-    const top = this.line('LUMEN', this.faces[0], m.cyanSoft, m), low = this.line('FORGE', this.faces[1], m.magentaSoft, m);
-    top.group.position.y = 1.13; low.group.scale.x = low.group.scale.y = top.width / low.width; low.group.position.y = 1 - top.width / low.width; this.width = top.width;
+    this.stars = []; const top = this.line('BUG', this.faces[0], m.cyanSoft, m), low = this.line('RODEO', this.faces[1], m.magentaSoft, m);
+    this.width = low.width; low.group.scale.x = low.group.scale.y = 0.89; top.group.position.y = 1.03; top.group.scale.x = top.group.scale.y = 1.7;
     this.low = low.group; this.root.add(top.group, low.group);
   }
 
@@ -43,7 +45,7 @@ export class Wordmark {
       if (ch === 'O') { // the O is the star itself, held in a brass ring
         const ring = joint(group, x + 0.5, 0.5, 0), g = new T.TorusGeometry(0.405, 0.095, 20, 72); g.scale(1, 1, 1.7); const hoop = new T.Mesh(g, m.brass); hoop.castShadow = true; ring.add(hoop);
         for (let i = 0; i < 8; i += 1) { const a = (i / 8) * Math.PI * 2, stud = new T.Mesh(new T.BoxGeometry(0.08, 0.13, 0.4), i % 2 ? m.graphite : m.brass); stud.position.set(Math.cos(a) * 0.46, Math.sin(a) * 0.46, 0); stud.rotation.z = a; ring.add(stud); }
-        this.star = new LivingStar(0.31, { corona: 4.4, rays: 12 }); ring.add(this.star.root); x += 1.0 + 0.1; continue;
+        const star = new LivingStar(0.31, { corona: 4.4, rays: 12 }); ring.add(star.root); this.stars.push(star); x += 1.0 + 0.1; continue;
       }
       const [width, shapes] = LETTERS[ch], g = new T.ExtrudeGeometry(shapes, { depth: 0.26, bevelEnabled: true, bevelSize: 0.028, bevelThickness: 0.05, bevelSegments: 4 }); g.translate(0, 0, -0.13);
       for (const [grow, back, skin] of [[0.075, -0.1, m.ink], [0.115, -0.2, edge]]) { const o = new T.ExtrudeGeometry(shapes.map((q) => new T.Shape(q.getPoints())), { depth: 0.02, bevelEnabled: true, bevelSize: grow, bevelThickness: 0.02, bevelSegments: 5 }); const rim = new T.Mesh(o, skin); rim.position.set(x, 0, back); group.add(rim); }
@@ -52,7 +54,7 @@ export class Wordmark {
     return { group, width: x - 0.1 };
   }
 
-  update(time) { for (const f of this.faces) f.uniforms.uTime.value = time; this.star.update(time, 1); }
+  update(time) { for (const f of this.faces) f.uniforms.uTime.value = time; for (const s of this.stars) s.update(time, 1); }
 }
 
 /** The sky of these pictures: rays of one saturated colour that turn slowly round the star. */
@@ -78,7 +80,7 @@ const STAGES = {
   title: {
     eye: [0, 2.35, 12.4], look: [0, 2.35, 0], near: [0.36, 0.05, 0.62], far: [0.08, 0.05, 0.5], sky: [2.6, 3.3, -9, 1.5], kilo: [2.62, -0.55, 1.2, -0.2, 1.62], live: [], mount: [2.62, 0, 3.2, -0.28, -0.42],
     bugs: [],
-    threat: [-0.16, 0.86, 2.2, 0.95, 1.18], // the stinger that flies at KILO: x, y, z, turn, size
+    threat: [-0.24, 0.62, 2.2, 0.62, 0.98], // the stinger that flies at KILO: x, y, z, turn, size
   },
   lost: {
     near: [0.78, 0.07, 0.36], far: [0.17, 0.03, 0.36], eye: [-2.4, 3.9, 12.4], look: [-2.4, 1.55, 0], sky: [5.6, 5.6, -26, 2.3], kilo: [0.24, 1.6, 1.34, -0.24], live: [],
@@ -131,7 +133,7 @@ export class TitleScene {
     camera.fov = 30; camera.updateProjectionMatrix(); camera.position.set(...c.eye).multiplyScalar(back); camera.lookAt(...c.look); camera.updateMatrixWorld();
     const D = 9, h = this.h = 2 * D * Math.tan(Math.PI / 12), w = this.w = h * camera.aspect, fit = Math.min(w, h * 1.6), size = (fit * 0.455) / word.width; // sized like the interface, by the shorter fit
     this.rig.position.copy(camera.position); this.rig.quaternion.copy(camera.quaternion);
-    word.root.scale.setScalar(size); word.root.position.set(-w / 2 + 0.065 * fit, h * 0.452 - size * 2.13, -D); word.root.rotation.set(0.02, 0.06, 0);
+    word.root.scale.setScalar(size); word.root.position.set(-w / 2 + 0.065 * fit, h * 0.378 - size * 2.71, -D); word.root.rotation.set(0.02, 0.06, 0);
     const [x, z, k, turn, y = 0.05] = c.kilo; hero.root.scale.setScalar(k); hero.root.position.set(x, y, z); hero.root.rotation.set(0, turn, 0);
     star.root.position.set(...c.sky.slice(0, 3)); star.root.scale.setScalar(c.sky[3]); this.warm.position.set(3, 4, -3);
     this.bugs.forEach((b, i) => { b.root.visible = i < c.bugs.length; if (b.root.visible) b.root.scale.setScalar(c.bugs[i][3]); });
