@@ -6,7 +6,7 @@ import { ARENA_RADIUS, BULL } from './forge_rules.js';
 import { lasts } from './foe_minds.js';
 
 const TAU = Math.PI * 2;
-const SIZE = 1.5; // the model's own units to floor units
+export const SIZE = 1.8; // the model's own units to floor units
 
 /** A horn: a tube along `points` that narrows to a point. */
 function horn(points, r, segs = 30, sides = 18) {
@@ -58,14 +58,14 @@ export class BullModel {
     }
     h.add(m.brass, hoop(0.13, 0.03, 32, 10), { p: [0, -0.36, 0.63], r: [0.25, 0, 0] });
     for (let i = 0; i < 6; i += 1) h.add(m.lampEye, box(0.088, 0.1, 0.06, 0.02), { p: [(i - 2.5) * 0.095, -0.44, 0.55 - Math.abs(i - 2.5) * 0.025] }); // gritted teeth
-    h.into(this.head);
-    const white = new T.MeshStandardMaterial({ color: 0xffe27a, roughness: 0.2, emissive: 0xffa416, emissiveIntensity: 0.75 }), swirl = new T.MeshBasicMaterial({ map: spiralTexture() });
-    this.angry = joint(this.head); const a = new Kit(); for (const s of [1, -1]) a.add(white, ball(0.2, 24, 16), { p: [s * 0.215, 0.12, 0.33], s: [1, 0.92, 0.6] }).add(m.ink, ball(0.075, 16, 12), { p: [s * 0.17, 0.075, 0.435], s: [1, 1.15, 0.5] }).add(m.rubber, box(0.5, 0.17, 0.27, 0.05), { p: [s * 0.235, 0.3, 0.37], r: [0.2, 0, s * 0.5] }); a.into(this.angry);
-    this.dazed = joint(this.head); this.swirls = [1, -1].map((s) => { const e = new T.Mesh(new T.CircleGeometry(0.225, 30), swirl); e.position.set(s * 0.225, 0.14, 0.46); e.rotation.y = s * 0.2; this.dazed.add(e); return e; });
+    for (const s of [1, -1]) h.add(m.brass, hose([[s * 0.16, 0.42, 0.1], [s * 0.26, 0.86, 0.24], [s * 0.46, 1.04, 0.5]], 0.035, 16, 8)).add(m.brass, ball(0.075, 14, 10), { p: [s * 0.46, 1.04, 0.5] }).add(m.brass, hoop(0.25, 0.035, 32, 8), { p: [s * 0.25, 0.17, 0.36], r: [0, s * 0.12, 0] }); // a bug after all: feelers and goggles
+    h.into(this.head); const swirl = new T.MeshBasicMaterial({ map: spiralTexture() });
+    this.angry = joint(this.head); const a = new Kit(); for (const s of [1, -1]) a.add(m.lampEye, ball(0.25, 28, 20), { p: [s * 0.25, 0.17, 0.34], s: [1, 1, 0.8] }).add(m.ink, ball(0.1, 18, 12), { p: [s * 0.185, 0.1, 0.505], s: [1, 1.1, 0.5] }).add(m.rubber, box(0.56, 0.13, 0.26, 0.05), { p: [s * 0.25, 0.4, 0.43], r: [0.2, 0, s * 0.46] }); a.into(this.angry);
+    this.dazed = joint(this.head); this.swirls = [1, -1].map((s) => { const e = new T.Mesh(new T.CircleGeometry(0.27, 30), swirl); e.position.set(s * 0.26, 0.18, 0.5); e.rotation.y = s * 0.2; this.dazed.add(e); return e; });
     const tongue = new Kit(); tongue.add(m.magentaSoft, pill(0.085, 0.2, 12), { p: [0.1, -0.56, 0.56], r: [0.35, 0, 0.2], s: [1.2, 1, 0.5] }); tongue.into(this.dazed);
     this.stars = dizzyStars(this.head, m, 0.85, 6); this.stars.position.y = 0.95; this.stars.scale.setScalar(1.35);
     // ---- the legs
-    this.legs = [[1, 0.42], [-1, 0.42], [1, -0.72], [-1, -0.72]].map(([s, z]) => {
+    this.legs = [[1, 0.46], [-1, 0.46], [1, -0.16], [-1, -0.16], [1, -0.78], [-1, -0.78]].map(([s, z]) => {
       const hip = joint(body, s * 0.5, 0.72, z), k = new Kit(); k.add(m.crimson, new Shell(0.24, 0.3, 0.27, 2.3).geometry(24, 16), { p: [s * 0.06, 0, 0] }).add(m.graphite, pill(0.115, 0.26, 14), { p: [s * 0.08, -0.34, 0.02] }).add(m.brass, hoop(0.135, 0.03, 24, 8), { p: [s * 0.08, -0.46, 0.02], r: [Math.PI / 2, 0, 0] }).add(m.rubber, turned([[0, 0.2], [0.13, 0.2], [0.2, 0], [0, 0]], 22), { p: [s * 0.08, -0.72, 0.04] }); k.into(hip); return hip;
     });
     // ---- the line round him, one coil for each rope he already wears
@@ -87,7 +87,7 @@ export class BullModel {
     this.daze += ((dizzy ? 1 : 0) - this.daze) * 0.16; const z = this.daze, gallop = time * (run ? 26 : 9), stride = run ? 1 : Math.min(0.6, speed / 4), paw = aim ? Math.max(0, Math.sin(time * 15)) : 0;
     this.legs.forEach((l, i) => { const front = i < 2; l.rotation.x = (run ? Math.sin(gallop + (front ? 0 : 2.4)) * 0.95 : Math.sin(gallop + (i % 3 ? Math.PI : 0)) * 0.6 * stride) + (aim && i === 0 ? 0.9 * paw - 0.2 : 0) + z * (front ? -0.7 : 0.55); l.rotation.z = z * (i % 2 ? -0.55 : 0.55); });
     this.trunk.position.set(0, 0.82 + (run ? Math.abs(Math.sin(gallop * 0.5)) * 0.16 : 0) - 0.3 * z, aim ? -0.28 * k + 0.03 * Math.sin(time * 60) * k : 0); this.trunk.rotation.set((aim ? 0.18 * k : run ? 0.1 * Math.sin(gallop) : 0) + 0.03 * Math.sin(time * 2.2), 0, z * 0.12 * Math.sin(time * 4));
-    this.head.rotation.set((aim ? 0.42 * k : run ? 0.42 : 0.04 + 0.05 * Math.sin(time * 2.4)) - 0.3 * z, z * 0.25 * Math.sin(time * 3), state === 'shake' ? 0.5 * Math.sin(time * 34) : z * 0.22 * Math.sin(time * 4.5)); this.tail.rotation.set(run ? 0.7 : 0.1, Math.sin(time * (aim ? 22 : 5)) * 0.5, 0);
+    this.head.rotation.set((aim ? 0.42 * k : run ? 0.42 : 0.04 + 0.05 * Math.sin(time * 2.4)) - 0.3 * z - (world ? 0.5 : 0), z * 0.25 * Math.sin(time * 3), state === 'shake' ? 0.5 * Math.sin(time * 34) : z * 0.22 * Math.sin(time * 4.5)); this.tail.rotation.set(run ? 0.7 : 0.1, Math.sin(time * (aim ? 22 : 5)) * 0.5, 0);
     this.coils.forEach((c, i) => { c.visible = i < BULL.ropes - bull.ropes; }); this.ring.visible = dizzy; this.ring.rotation.y = -time * 2.2; this.ring.scale.setScalar(1 + 0.05 * Math.sin(time * 9));
     this.lane.visible = aim || run; if (this.lane.visible) {
       const sx = Math.sin(bull.aim), sz = Math.cos(bull.aim), dot = bull.x * sx + bull.z * sz, R = ARENA_RADIUS, long = Math.max(0.1, -dot + Math.sqrt(Math.max(0, dot * dot + R * R - bull.x ** 2 - bull.z ** 2)) - 0.3), hot = run || k > BULL.lock;

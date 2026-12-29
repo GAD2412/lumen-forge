@@ -32,7 +32,7 @@ for (let run = 0; run < RUNS; run += 1) {
     held = want; await page.waitForTimeout(16);
   }
   for (const k of held) if (k) await page.keyboard.up(k);
-  const r = await page.evaluate(() => { const f = window.frameTimes.slice(5).sort((a, b) => a - b), at = (p) => +f[Math.floor(f.length * p)].toFixed(1), w = window.lumenForge.world; return { score: w.score, seconds: +w.time.toFixed(1), survived: w.survived, ignited: w.ignited, frames: f.length, fps: +(1000 / (f.reduce((a, b) => a + b, 0) / f.length)).toFixed(1), p50: at(0.5), p95: at(0.95), p99: at(0.99), worst: +f[f.length - 1].toFixed(1), over33ms: f.filter((v) => v > 33.4).length }; });
+  const r = await page.evaluate(() => { const f = window.frameTimes.slice(5).sort((a, b) => a - b), at = (p) => +f[Math.floor(f.length * p)].toFixed(1), w = window.lumenForge.world; return { score: w.score, seconds: +w.time.toFixed(1), outcome: w.outcome, ropes: w.stats.ropes, oles: w.stats.oles, bugs: w.stats.captured, hits: w.stats.hits, frames: f.length, fps: +(1000 / (f.reduce((a, b) => a + b, 0) / f.length)).toFixed(1), p50: at(0.5), p95: at(0.95), p99: at(0.99), worst: +f[f.length - 1].toFixed(1), over33ms: f.filter((v) => v > 33.4).length }; });
   console.log(JSON.stringify({ run: run + 1, ...r, peakCalls: peak.calls, peakTriangles: peak.triangles, ...(await memory()) }));
   if (process.env.SNAP) await page.screenshot({ path: `${process.env.SNAP}/result${run}.jpg`, type: 'jpeg', quality: 88 });
   await page.waitForTimeout(900);

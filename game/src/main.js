@@ -18,7 +18,7 @@ const saveBest = (n) => { try { localStorage.setItem(BEST_KEY, String(n)); } cat
 export class LumenForge {
   constructor() {
     this.stage = new ForgeStage(document.getElementById('forge'), { quality: params.get('quality') ?? 'high' });
-    this.view = new ForgeView(this.stage); this.scene = new TitleScene(this.view, params.get('name') === 'forge' ? ['LUMEN', 'FORGE'] : undefined); this.sound = new ForgeSound();
+    this.view = new ForgeView(this.stage); this.scene = new TitleScene(this.view); this.sound = new ForgeSound();
     this.hud = new ForgeHud(document.getElementById('hud'), (what) => this.act(what));
     this.world = new ForgeWorld(1); this.best = readBest();
     this.view.onGate = () => { if (this.world.finale) return; this.sound.cue('relay'); if (this.view.shown.filter((g) => g.live).length === 1) this.hud.banner('GOLDEN GATE', 'Close a loop on it for double', '#ffd27a'); }; // told as the gate rises, after the catch that paid for it
@@ -78,7 +78,7 @@ export class LumenForge {
 
   /** Words never lie over KILO: anything that would is moved out to the side it leans to. */
   besideKilo(p, gap = innerWidth * 0.15) {
-    const w = this.world.kilo, k = this.view.project(w.x, 1.2, w.z); if (Math.abs(p.y - k.y) < innerHeight * 0.16 && Math.abs(p.x - k.x) < gap) p.x = k.x + (p.x < k.x ? -gap : gap);
+    const w = this.world.kilo, k = this.view.project(w.x, 1.5, w.z); if (Math.abs(p.y - k.y) < innerHeight * 0.21 && Math.abs(p.x - k.x) < gap) p.x = k.x + (p.x < k.x ? -gap : gap);
     return p;
   }
 
@@ -93,9 +93,9 @@ export class LumenForge {
         // The number stands just off the region, above or below it, on the side away from KILO: it never covers him or the catch.
         const above = view.project(midX, 0, Math.min(...zs)), below = view.project(midX, 0, Math.max(...zs)), kilo = at(), far = (p) => Math.hypot(p.x - kilo.x, p.y - kilo.y);
         above.y -= innerHeight * 0.07; below.y += innerHeight * 0.075; const spot = above.y > innerHeight * 0.26 && (below.y > innerHeight * 0.77 || far(above) > far(below)) ? above : { x: below.x, y: Math.min(innerHeight * 0.77, below.y) };
-        this.besideKilo(spot, innerWidth * 0.2);
+        this.besideKilo(spot, innerWidth * 0.23);
         const paid = `+${e.points.toLocaleString('en-US')}`, ink = living ? '#ffd27a' : '#a9f6ff'; if (n === 1) { hud.pop(paid, spot, ink, 0.8); if (living) this.slow = 0.03; break; } // one bug is a small thing: no headline
-        hud.makeWay(); hud.pop(`${n} CAUGHT`, spot, ink, 1.35 + Math.min(0.6, n / 12), paid, (this.reasons += 1) > 4 ? '' : [e.ole ? 'OLÉ ×2' : '', living ? 'GOLD ×2' : '', n >= 3 ? `GROUP ×${groupFactor(n)}` : ''].filter(Boolean).join('  '));
+        hud.makeWay(); hud.pop(`${n} CAUGHT`, spot, ink, 1.35 + Math.min(0.6, n / 12), paid, e.ole && living ? 'OLÉ! GOLD ×4' : e.ole ? 'OLÉ! ×2' : living ? 'GOLD ×2' : '');
         if (n >= 4 || living) this.slow = 0.055; break;
       }
       case 'gate': if (e.free) break; this.slow = 0.07; hud.say(`Golden gate raised. ${e.up} of 3.`); break;

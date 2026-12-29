@@ -46,10 +46,10 @@ await Promise.all([
   part('results, clean restart, record kept over a reload, back to the title', {}, async ({ page, look }) => {
     await page.keyboard.press('Enter'); await look(rush, 'expert'); await ended(page); const end = await look(state);
     await page.keyboard.press('Enter'); assert.equal((await look(state)).screen, 'results', 'a key still held from the fight does not skip the results');
-    const text = await page.locator('.results').innerText(); assert.ok(text.includes(end.score.toLocaleString('en-US')), 'the final score is shown'); for (const goal of ['Bugs', 'Best loop', 'Combo', 'RANK', 'NEW RECORD', { won: 'YOU WIN', survived: 'TIME UP', looped: 'GAME OVER' }[end.outcome]]) assert.ok(text.includes(goal), goal);
+    const text = await page.locator('.results').innerText(); assert.ok(text.includes(end.score.toLocaleString('en-US')), 'the final score is shown'); for (const goal of ['Bugs', 'Olés', 'Combo', 'RANK', 'NEW RECORD', { won: 'YOU WIN', survived: 'TIME UP', trampled: 'GAME OVER' }[end.outcome]]) assert.ok(text.includes(goal), goal);
     await page.waitForTimeout(600); await page.keyboard.press('Enter'); await page.waitForTimeout(200); const s = await look(state);
     assert.deepEqual([s.screen, s.time, s.score, s.hull, s.gates, s.x], ['play', 0, 0, 3, 0, 0], 'nothing carries over');
-    await look(rush, 'novice'); await ended(page); await page.getByRole('button', { name: 'Title' }).click(); assert.equal((await look(state)).screen, 'title');
+    await look(rush, 'novice'); await ended(page); await page.keyboard.press('Escape'); assert.equal((await look(state)).screen, 'title');
     await page.reload(); await page.waitForFunction(() => window.lumenForge); const best = await look(() => window.lumenForge.best); assert.ok(best >= end.score); assert.ok((await page.locator('.best').innerText()).includes(best.toLocaleString('en-US')));
     return `score ${end.score}`;
   }),

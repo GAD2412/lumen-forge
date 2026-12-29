@@ -17,7 +17,7 @@ export class ForgeHud {
         <div class="hint panel" hidden></div>
       </section>
       <section class="title" hidden>
-        <p class="name">LUMEN FORGE</p><p class="pitch"><b>Bait the bull.</b><b>Dodge the charge.</b><b>Loop the bugs.</b></p>
+        <p class="name">60-SECOND</p><p class="pitch"><b>Dodge the bull.</b><b>Loop the bugs.</b></p>
         <div class="actions"><button class="start" data-act="start">START</button><div class="keys" role="img" aria-label="Move with the arrow keys">${ARROW(0)}${ARROW(-90)}${ARROW(180)}${ARROW(90)}</div></div>
       </section>
       <section class="results" hidden></section>
@@ -83,7 +83,7 @@ export class ForgeHud {
 
   results(r, best, isRecord) {
     const won = r.outcome === 'won', held = r.outcome === 'survived', h1 = won ? 'TAMED!' : held ? 'SO CLOSE!' : 'HOOKED!';
-    const left = Math.ceil(RUN_SECONDS - r.time), more = BULL.ropes - r.ropes, why = won ? 'You rode BULL BUG home!' : held ? `${more} more rope${more === 1 ? '' : 's'} and he was yours.` : `BULL BUG got you with ${left} second${left === 1 ? '' : 's'} to go!`;
+    const left = Math.ceil(RUN_SECONDS - r.time), more = BULL.ropes - r.ropes, why = won ? 'You rode BULL BUG home!' : held ? `${more} more rope${more === 1 ? '' : 's'} and he was yours.` : `BULL BUG got you ${left}s too soon!`;
     const facts = [[r.captured, 'Bugs'], [r.oles, 'Olés'], [`×${r.bestChain}`, 'Combo']];
     const at = RANKS.findIndex(([, from]) => r.score >= from), rank = RANKS[at], next = RANKS[at - 1];
     this.el.results.className = `results ${r.outcome}`;

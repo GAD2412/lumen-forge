@@ -55,7 +55,7 @@ class FoeModel {
 export class ScarabModel extends FoeModel {
   constructor(m, marks, shell = m.carapace) {
     super(m, marks, 2.1);
-    this.size = 1.4;
+    this.size = 1.22;
     const kit = new Kit(), { body } = this, belly = new Shell(0.4, 0.22, 0.52, 2.4);
     kit.add(m.graphite, belly.geometry(28, 18), { p: [0, 0.3, -0.04] });
     kit.add(m.magenta, ball(0.24, 18, 12), { p: [0, 0.42, -0.16], s: [0.72, 0.8, 1.5] }); // the reactor under the plates
@@ -132,8 +132,9 @@ export class FoeCast {
     for (const [id, model] of this.shown) if (!alive.has(id)) { model.root.visible = false; this.idle.push(model); this.shown.delete(id); }
   }
 
-  /** A caught machine turns to gold, so what is won never looks like what is left. */
+  /** A caught machine turns to gold as it jumps, so what is won never looks like what is left. */
   gild(model, on) {
+    model.gilded = on;
     const { carapace, gilt } = this.mats;
     model.shells ??= []; if (!model.shells.length) model.body.traverse((o) => { if (o.material === carapace) model.shells.push(o); });
     for (const mesh of model.shells) mesh.material = on ? gilt : carapace;
@@ -142,13 +143,13 @@ export class FoeCast {
   /** A captured machine jolts up where it stands, then is whirled into the middle of the circuit and shrinks to nothing. */
   capture(id, x, z) {
     const model = this.shown.get(id); if (!model) return;
-    this.shown.delete(id); this.gild(model, true); this.leaving.push({ model, x, z, t: 0, fromX: model.root.position.x, fromZ: model.root.position.z }); model.ring.visible = false;
+    this.shown.delete(id); this.leaving.push({ model, x, z, t: 0, fromX: model.root.position.x, fromZ: model.root.position.z }); model.ring.visible = false;
   }
 
   updateLeaving(dt) {
     this.leaving = this.leaving.filter((l) => {
       l.t += dt / 0.6; const t = Math.max(0, Math.min(1, (l.t - 0.42) / 0.58)), e = t * t, { root, body, ring } = l.model;
-      if (l.t < 0.42) { const up = l.t / 0.42; body.position.y = 0.55 * Math.sin(up * Math.PI * 0.5); body.rotation.z = 0.3 * Math.sin(up * 34) * (1 - up); body.scale.setScalar(l.model.size * (1 + 0.28 * Math.sin(up * Math.PI))); return true; }
+      if (l.t < 0.42) { const up = l.t / 0.42; if (up > 0.45 && l.model.gilded !== true) this.gild(l.model, true); body.position.y = 0.55 * Math.sin(up * Math.PI * 0.5); body.rotation.z = 0.3 * Math.sin(up * 34) * (1 - up); body.scale.setScalar(l.model.size * (1 + 0.28 * Math.sin(up * Math.PI))); return true; }
       ring.visible = false;
       root.position.set(l.fromX + (l.x - l.fromX) * e, 0, l.fromZ + (l.z - l.fromZ) * e); body.position.y = 0.55 + Math.sin(t * Math.PI * 0.6) * 0.6; body.rotation.y += dt * (8 + 26 * t); body.scale.setScalar(l.model.size * Math.max(0.01, (1 + 0.25 * Math.sin(t * Math.PI)) * (1 - e)));
       if (t < 1) return true;

@@ -10,7 +10,7 @@ import { FoeCast } from './foe_models.js';
 import { BullModel } from './bull_bug.js';
 import { AnchorMarks, CircuitFlash, GoldEdge, LightOrbs, PlasmaTrail, ShockRings, SparkPool } from './plasma_effects.js';
 
-const KILO_SIZE = 1.2, RIDE_HEIGHT = 1.75;
+const KILO_SIZE = 1.2, RIDE_HEIGHT = 2.05;
 const PREVIEW_EVERY = 1 / 20; // seconds between looks at what closing now would catch
 const CYAN = new T.Color(0.25, 1.3, 1.6), GOLD = new T.Color(1.7, 0.95, 0.3), MINT = new T.Color(0.45, 1.6, 1.0), PINK = new T.Color(1.7, 0.3, 0.75), RED = new T.Color(1.9, 0.35, 0.2), WHITE = new T.Color(1.5, 1.6, 1.7);
 

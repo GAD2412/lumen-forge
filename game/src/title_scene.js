@@ -4,7 +4,7 @@ import { joint } from './part_kit.js';
 import { KiloRobot } from './kilo_robot.js';
 import { LivingStar } from './star_reactor.js';
 import { ScarabModel, makeMarkers } from './foe_models.js';
-import { BullModel, dizzyStars } from './bull_bug.js';
+import { BullModel, SIZE, dizzyStars } from './bull_bug.js';
 import { BULL } from './forge_rules.js';
 
 const K = 0.27; // stroke width of the lettering, for a letter 1 tall
@@ -32,10 +32,10 @@ function faceMaterial(top, bottom) {
 }
 
 export class Wordmark {
-  constructor(m, [first, second] = ['BUG', 'RODEO']) {
+  constructor(m) {
     this.root = new T.Group();
     this.faces = [faceMaterial([1.0, 0.98, 0.9], [0.5, 0.8, 1.0]), faceMaterial([1.0, 0.74, 0.2], [0.98, 0.3, 0.03])];
-    this.stars = []; const top = this.line(first, this.faces[0], m.cyanSoft, m), low = this.line(second, this.faces[1], m.magentaSoft, m);
+    this.stars = []; const top = this.line('BUG', this.faces[0], m.cyanSoft, m), low = this.line('RODEO', this.faces[1], m.magentaSoft, m);
     this.width = low.width; const k = Math.min(1.7, (low.width * 0.89) / top.width); low.group.scale.x = low.group.scale.y = 0.89; top.group.position.y = 1.03; top.group.scale.x = top.group.scale.y = k; this.height = 1.03 + k;
     this.low = low.group; this.root.add(top.group, low.group);
   }
@@ -79,12 +79,12 @@ function thread(points, radius) {
 const STAGES = {
   // He runs for his life, still swinging the line round the bugs, with the bull's breath on his neck.
   title: {
-    eye: [0, 2.7, 12.4], look: [0, 2.35, 0], near: [0.1, 0.42, 0.85], far: [0.09, 0.03, 0.36], kilo: [1.05, -0.05, 2.6, 0.78, 0.1], bull: [2.75, 0.95, -1.2, 2.25, -0.2], state: 'charge',
-    bugs: [[3.0, 1.7, -0.35, 0.72], [2.45, 2.7, 0.15, 0.72], [3.6, 2.75, -0.6, 0.72]],
+    eye: [0, 2.7, 12.4], look: [0, 2.35, 0], near: [0.02, 0.26, 0.78], far: [0.07, 0.02, 0.34], kilo: [0.8, 0.0, 2.7, 0.9, 0.12], bull: [2.75, 0.95, -1.2, 2.25, -0.2], state: 'charge',
+    bugs: [[2.9, 1.3, -0.3, 0.86], [2.3, 2.2, 0.15, 0.86], [3.35, 2.3, -0.5, 0.86]],
   },
   lost: {
-    eye: [-2.4, 3.1, 12.4], look: [-2.4, 2.25, 0], near: [0.85, 0.07, 0.12], far: [0.16, 0.02, 0.2], kilo: [0, 0, 0, 1.12, 0.1], bull: [0.35, -0.5, 0, 2.0, -0.3], state: 'stalk',
-    bugs: [[-1.5, 3.3, 0.95, 0.72], [2.0, 3.6, -0.75, 0.72]],
+    eye: [-2.4, 3.1, 12.4], look: [-2.4, 2.25, 0], near: [0.85, 0.07, 0.12], far: [0.16, 0.02, 0.2], kilo: [0, 0, 0, 1.12, -0.12], bull: [0.35, -0.5, 0, 1.8, -0.12], state: 'stalk',
+    bugs: [[-1.5, 3.1, 0.95, 0.62], [1.75, 3.2, -0.75, 0.66]],
   },
   won: {
     eye: [-2.4, 3.1, 12.4], look: [-2.4, 2.3, 0], near: [1.1, 0.62, 0.12], far: [0.42, 0.06, 0.34], kilo: [0.3, 2.62, 0.1, 1.05, -0.24], bull: [0.35, -0.35, 0, 1.75, -0.3], state: 'stalk',
@@ -93,16 +93,18 @@ const STAGES = {
 };
 STAGES.held = { ...STAGES.won, near: [0.16, 0.2, 0.55], far: [0.05, 0.06, 0.3], kilo: [-0.5, 0.05, 2.6, 1.15, 0.1], bull: [1.5, -0.1, -1.6, 1.7, -0.5], bugs: [] }; // the minute is up and he is still wild
 
+const HORN = new T.Vector3(0, 0.32, 0.12); // where he hangs, limp, between the horns
+
 export class TitleScene {
-  constructor(view, words) {
+  constructor(view) {
     this.view = view; this.stage = view.stage; const m = view.mats;
     this.root = new T.Group(); this.stage.scene.add(this.root); this.root.visible = false;
     this.hero = new KiloRobot(m); this.root.add(this.hero.root); this.sore = dizzyStars(this.hero.skull, m, 0.62); this.sore.position.y = 0.55;
-    this.word = new Wordmark(m, words); this.rig = new T.Group(); this.rig.add(this.word.root); this.root.add(this.rig); // the lettering hangs before the camera
+    this.word = new Wordmark(m); this.rig = new T.Group(); this.rig.add(this.word.root); this.root.add(this.rig); // the lettering hangs before the camera
     const marks = makeMarkers(); this.bugs = STAGES.title.bugs.map(() => { const b = new ScarabModel(m, marks); b.held = true; this.root.add(b.root); return b; });
     this.bull = new BullModel(m); this.root.add(this.bull.root);
     this.backdrop = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ depthWrite: false, depthTest: false, uniforms: { uTime: { value: 0 }, uAspect: { value: 1.6 }, uHeat: { value: 1 }, uNear: { value: new T.Vector3() }, uFar: { value: new T.Vector3() } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy * 2.0, 1.0, 1.0); }', fragmentShader: BURST })); this.backdrop.renderOrder = -10; this.backdrop.frustumCulled = false; this.root.add(this.backdrop);
-    this.warm = new T.PointLight(0xffb070, 0, 30, 1.2); this.root.add(this.warm);
+    this.warm = new T.PointLight(0xfff0dc, 0, 30, 1.2); this.root.add(this.warm);
     this.time = 0; this.mode = null; this.dust = 0; this.point = new T.Vector3();
   }
 
@@ -111,7 +113,7 @@ export class TitleScene {
     const { view } = this; this.mode = mode; this.root.visible = Boolean(mode); view.space.place(mode ? 'title' : 'play');
     view.arena.visible = view.space.root.visible = !mode; view.kilo.root.visible = view.halo.visible = view.shadow.visible = !mode;
     if (!mode) { this.stage.camera.fov = 24; this.stage.camera.updateProjectionMatrix(); this.stage.bloom.strength = 0.24; return; }
-    this.stage.bloom.strength = 0.16; view.orbs.clear(); view.cast.clear(); this.stage.scene.environmentIntensity = 0.62;
+    this.stage.bloom.strength = 0.07; view.orbs.clear(); view.cast.clear(); this.stage.scene.environmentIntensity = 0.62;
     const sky = this.backdrop.material.uniforms; sky.uNear.value.set(...STAGES[mode].near); sky.uFar.value.set(...STAGES[mode].far); sky.uHeat.value = mode === 'held' ? 0.2 : 1;
     this.hero.resetPose(); this.word.root.visible = mode === 'title'; this.sore.visible = mode === 'lost';
     this.layout();
@@ -124,7 +126,7 @@ export class TitleScene {
     const D = 9, h = 2 * D * Math.tan(Math.PI / 12), w = this.w = h * camera.aspect, fit = Math.min(w, h * 1.6), size = (fit * 0.44) / word.width; // sized like the interface, by the shorter fit
     this.rig.position.copy(camera.position); this.rig.quaternion.copy(camera.quaternion);
     word.root.scale.setScalar(size); word.root.position.set(-w / 2 + 0.055 * fit, h * 0.355 - size * word.height, -D); word.root.rotation.set(0.02, 0.06, 0);
-    const [x, y, z, k, turn] = c.kilo; hero.root.scale.setScalar(k); hero.root.position.set(x, y, z); hero.root.rotation.set(0, turn, 0); this.warm.position.set(1, 3.4, 6); this.warm.intensity = 26;
+    const [x, y, z, k, turn] = c.kilo; hero.root.scale.setScalar(k); hero.root.position.set(x, y, z); hero.root.rotation.set(0, turn, 0); this.warm.position.set(1, 3.4, 6); this.warm.intensity = 9;
     this.bugs.forEach((b, i) => { b.root.visible = i < c.bugs.length; if (b.root.visible) b.root.scale.setScalar(c.bugs[i][3]); });
     this.pose(0); this.tie(c);
   }
@@ -135,17 +137,17 @@ export class TitleScene {
     if (this.mode !== 'title') return;
     this.hero.root.updateMatrixWorld(true); const hand = this.hero.arms[0].hand.getWorldPosition(new T.Vector3()), n = c.bugs.length, cx = c.bugs.reduce((a, b) => a + b[0], 0) / n, cz = c.bugs.reduce((a, b) => a + b[1], 0) / n;
     const ring = Array.from({ length: 41 }, (_, i) => { const a = -2.4 + (i / 38) * Math.PI * 2; return [cx + Math.cos(a) * 1.5, 0.1 + 0.02 * Math.sin(a * 3), cz + Math.sin(a) * 1.15]; });
-    this.line = thread([[hand.x, hand.y, hand.z], [hand.x + 0.4, hand.y + 0.1, hand.z + 0.1], [hand.x + 0.65, hand.y - 0.7, hand.z + 0.1], ...ring], 0.07); this.root.add(this.line.mesh);
+    this.line = thread([[hand.x, hand.y, hand.z], [hand.x + 0.4, hand.y + 0.1, hand.z + 0.1], [hand.x + 0.65, hand.y - 0.7, hand.z + 0.1], ...ring], 0.09); this.root.add(this.line.mesh);
   }
 
   /** Everybody's pose at this moment. */
   pose(dt) {
     const t = this.time, { hero, bull, mode } = this, c = STAGES[mode], [bx, by, bz, size, turn] = c.bull, buck = Math.abs(Math.sin(t * 5.2));
-    bull.root.visible = true; bull.place({ x: bx, z: bz, vx: 0, vz: 0, face: turn, aim: 0, state: c.state, clock: 1, ropes: mode === 'won' ? 1 : BULL.ropes }, t); bull.lane.visible = bull.ring.visible = false; bull.root.position.y = by; bull.root.scale.setScalar(size / 1.5);
+    bull.root.visible = true; bull.place({ x: bx, z: bz, vx: 0, vz: 0, face: turn, aim: 0, state: c.state, clock: 1, ropes: mode === 'won' ? 1 : BULL.ropes }, t); bull.lane.visible = bull.ring.visible = false; bull.root.position.y = by; bull.root.scale.setScalar(size / SIZE);
     if (mode === 'title') hero.poseFlee(dt);
     else if (mode === 'won') { hero.poseRide(dt, 'happy'); hero.root.position.y = c.kilo[1] + buck * 0.12; bull.root.position.y = by + buck * 0.12; }
     else if (mode === 'held') { hero.pose.yaw = 0; hero.run(dt, { vx: 0, vz: 0 }); hero.root.rotation.y = c.kilo[4]; hero.setMood('tired'); }
-    else { hero.poseHung(dt); bull.root.updateMatrixWorld(true); bull.head.localToWorld(this.point.set(1.12, 0.2, 0.55)); hero.root.position.copy(this.point); this.sore.rotation.y = t * 3; }
+    else { hero.poseHung(dt); bull.root.updateMatrixWorld(true); bull.head.localToWorld(this.point.copy(HORN)); hero.root.position.copy(this.point); this.sore.rotation.y = t * 3; }
     c.bugs.forEach(([x, z, face], i) => { const b = this.bugs[i]; b.size = 1; b.place({ x, z, vx: 1.4, vz: 1.4, face: face + Math.sin(t * 2.4 + i * 2) * 0.12, age: 9, stun: 0, seed: i / 5, scare: 1 }, t); b.ring.visible = false; b.body.position.y = Math.max(0, Math.sin(t * 7 + i * 1.9)) * 0.16; });
   }
 
