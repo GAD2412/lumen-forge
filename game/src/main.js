@@ -77,7 +77,7 @@ export class LumenForge {
     if (s.circuits === 0) return '<em>Loop</em> the round bugs. <b>Dodge spikes</b>';
     if (!this.view.shown.some((r) => r.live)) return 'Loop bugs <em>and a relay</em> together';
     if (s.living === 0) return w.anchors.length > 0 ? 'Go round the bugs and back to <i>gold</i>' : 'Cross the <i>gold line</i> to tie on';
-    return w.relaysLive < 3 ? `Restore the relays <em>${w.relaysLive}/3</em>` : 'Loop <em>3 or more</em> through <i>gold</i>';
+    return w.relaysLive < 3 ? `Loop bugs with <em>relay ${w.relaysLive + 1} of 3</em>` : 'Loop <em>3 or more</em> through <i>gold</i>';
   }
 
   /** Words never lie over KILO: anything that would is moved out to the side it leans to. */
@@ -115,7 +115,7 @@ export class LumenForge {
       case 'bump': sound.cue('bump'); break;
       case 'bowled': sound.cue('bowled'); if (world.time > (this.bowledAt ?? -9) + 1) hud.pop('BOWLED', at(), '#ffd27a', 0.8, 'LOOP THEM NOW'); this.bowledAt = world.time; break;
       case 'spoiled': sound.cue('spoiled'); hud.pop('SPOILED', at(), '#ff7a62', 1, 'MINE INSIDE'); break;
-      case 'idle': hud.pop('EMPTY', at(), '#c9d8f5', 0.8, 'BRING MACHINES'); break;
+      case 'idle': hud.pop('EMPTY', at(), '#c9d8f5', 0.8, 'NO BUGS INSIDE'); break;
       case 'late': this.missed = { x: e.x, z: e.z, at: world.time + 0.3 }; break; // told only if no loop shuts right after
       case 'exposed': sound.cue('exposed'); if (e.by === 'network') break; hud.pop('CORE OPEN', view.project(e.x, 3.6, e.z), '#ffe2a6', 1); break;
       case 'answer': sound.cue('answer', e.relay); { const r = world.relays[e.relay]; hud.pop(RELAY.names[e.relay], this.besideKilo(view.project(r.x, 0, r.z + 2.6)), RELAY_INK[e.relay], 0.9, ['BLASTS THEM BACK', 'PULLS THEM IN', 'SLOWS THEM'][e.relay]); } break;
@@ -143,7 +143,7 @@ export class LumenForge {
     let pace = 1; if (this.slow > 0) { this.slow -= dt; pace = 0.12; }
     if (this.running && !w.over && dt > 0) this.advance(dt * pace);
     this.sound.setHum(this.paused || w.over ? 0 : Math.min(1, Math.hypot(w.kilo.vx, w.kilo.vz) / 7.4), w.chain);
-    this.view.draw(dt * (w.over ? 0.35 : Math.max(pace, 0.35)), w); this.hud.update(dt, w, this.advice()); this.stage.render();
+    this.view.draw(dt * (w.over ? 0.35 : Math.max(pace, 0.35)), w); this.hud.update(dt, w, this.advice()); this.hud.clearOf(this.view.project(w.kilo.x, 2, w.kilo.z)); this.stage.render();
     if (w.over && dt > 0 && (this.after += dt) > (w.ignited ? 1.5 : 1.15)) this.finish();
   }
 

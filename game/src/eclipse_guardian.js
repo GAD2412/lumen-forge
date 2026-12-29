@@ -25,8 +25,9 @@ export class EclipseModel {
     // On the floor: the edge of its solid footprint, and, while the core is open, arrows running round it.
     this.foot = new T.Mesh(new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { uTime: { value: 0 }, uOpen: { value: 0 }, uLand: { value: 1 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }', fragmentShader: `uniform float uTime; uniform float uOpen; uniform float uLand; varying vec2 vUv; void main(){ vec2 p = (vUv * 2.0 - 1.0) * ${INVITE.toFixed(2)}; float r = length(p), a = atan(p.y, p.x);
       float edge = smoothstep(0.09, 0.03, abs(r - ${ECLIPSE.radius.toFixed(2)})) * (0.5 + 0.5 * step(0.3, fract(a * 2.5465 + uTime * 0.4)));
-      float turn = fract(a * 1.2732 - uTime * 0.9), across = abs(r - ${(INVITE - 0.35).toFixed(2)}), arrow = step(across, 0.24 * turn) * step(0.42, turn) * step(turn, 0.95);
-      vec3 c = mix(vec3(1.5,0.2,0.3), vec3(1.6,1.3,0.7), uOpen) * edge * uLand + vec3(1.6,1.45,1.0) * arrow * uOpen; gl_FragColor = vec4(c, 1.0); }` }));
+      float turn = fract(a * 1.2732 - uTime * 0.9), across = abs(r - ${(INVITE - 0.35).toFixed(2)}), arrow = step(across, 0.34 * (0.97 - turn) * 2.0) * step(0.5, turn) * step(turn, 0.97) + step(across, 0.13) * step(0.12, turn) * step(turn, 0.5);
+      vec3 c = mix(vec3(1.5,0.2,0.3), vec3(0.5,1.5,1.0), uOpen) * edge * uLand + vec3(0.55,1.75,1.15) * arrow * uOpen; // the same mint arrows as every other thing to go round
+      gl_FragColor = vec4(c, 1.0); }` }));
     this.foot.scale.setScalar(INVITE / 1.1); this.root.add(this.foot);
     this.flash = 0;
   }

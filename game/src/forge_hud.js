@@ -70,6 +70,14 @@ export class ForgeHud {
     const hurt = Number(el.hurt.style.opacity) || 0; if (hurt > 0) el.hurt.style.opacity = Math.max(0, hurt - dt * 1.6).toFixed(3);
   }
 
+  /** What KILO flies under goes faint: the player never loses sight of him. `p` is where his head is on the screen. */
+  clearOf(p) {
+    const x = p.x / innerWidth, y = p.y / innerHeight;
+    this.once('overClock', y < 0.2 && Math.abs(x - 0.5) < 0.14, (v) => this.el.clock.classList.toggle('faint', v));
+    this.once('overState', y < 0.33 && x > 0.7, (v) => this.$('.state').classList.toggle('faint', v));
+    this.once('overScore', y < 0.3 && x < 0.25, (v) => this.$('.play .score').classList.toggle('faint', v));
+  }
+
   hurt() { this.el.hurt.style.opacity = 1; }
 
   /** Pop-ups and banners move on the game's own clock, so they slow, pause and stop together with it. */
@@ -86,7 +94,8 @@ export class ForgeHud {
   /** `small` stands under the text; `tag` over it, saying why it paid so much. */
   pop(text, at, color, size = 1, small = '', tag = '') {
     // While a banner is up its band is taken: anything that would land there appears just under it.
-    const busy = this.motions.has(this.el.banner), low = innerHeight * 0.27, clear = busy && at.y < low ? low : Math.max(innerHeight * 0.19, at.y), taken = this.pops.filter((o) => this.motions.has(o) && Math.abs(o.at.x - at.x) < innerWidth * 0.16 && Math.abs(o.at.y - clear) < innerHeight * 0.1), y = taken.length ? Math.max(...taken.map((o) => o.at.y)) + innerHeight * 0.1 : clear, p = this.pops[this.nextPop]; p.at = { x: at.x, y }; this.nextPop = (this.nextPop + 1) % this.pops.length; p.textContent = text; if (tag) p.prepend(Object.assign(document.createElement('i'), { textContent: tag })); if (small) p.append(Object.assign(document.createElement('small'), { textContent: small })); p.style.color = color; p.style.fontSize = `${2.5 * size}em`; p.style.left = `${Math.max(90, Math.min(innerWidth - 90, at.x))}px`; p.style.top = `${y}px`; this.motions.set(p, { t: 0, life: 1.1, rise: true }); }
+    const busy = this.motions.has(this.el.banner), low = innerHeight * 0.27, clear = busy && at.y < low ? low : Math.max(innerHeight * 0.19, at.y), taken = this.pops.filter((o) => this.motions.has(o) && Math.abs(o.at.x - at.x) < innerWidth * 0.16 && Math.abs(o.at.y - clear) < innerHeight * 0.1), y = taken.length ? Math.max(...taken.map((o) => o.at.y)) + innerHeight * 0.1 : clear, p = this.pops[this.nextPop]; p.at = { x: at.x, y }; this.nextPop = (this.nextPop + 1) % this.pops.length; p.textContent = text; if (tag) p.prepend(Object.assign(document.createElement('i'), { textContent: tag })); if (small) p.append(Object.assign(document.createElement('small'), { textContent: small })); p.style.color = color; p.style.fontSize = `${2.5 * size}em`; const high = y < innerHeight * 0.33; p.style.left = `${Math.max(high ? innerWidth * 0.31 : 90, Math.min(high ? innerWidth * 0.62 : innerWidth - 90, at.x))}px`; // up there the corners belong to the score and the relays
+     p.style.top = `${y}px`; this.motions.set(p, { t: 0, life: 1.1, rise: true }); }
 
   results(r, best, isRecord) {
     const won = r.outcome === 'won', held = r.outcome === 'survived', h1 = won ? 'STAR<br>REIGNITED' : held ? 'STILL<br>DARK' : 'LOOPED!';
