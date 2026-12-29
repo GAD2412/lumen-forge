@@ -21,15 +21,15 @@ export class ForgeHud {
         <div class="actions"><button class="start" data-act="start">START</button><div class="keys" role="img" aria-label="Move with the arrow keys">${ARROW(0)}${ARROW(-90)}${ARROW(180)}${ARROW(90)}</div></div>
       </section>
       <section class="results" hidden></section>
-      <div class="corner"><span class="best" hidden></span><button class="sound" data-act="sound" aria-pressed="true">Sound on</button></div>
+      <div class="corner"><span class="best" hidden></span><button class="sound" data-act="sound" aria-label="Sound" aria-pressed="true"></button></div>
       <div class="pause" hidden><b>PAUSED</b><span>Press Enter to continue</span></div>
       <div class="live" aria-live="polite"></div>`;
     const $ = (s) => root.querySelector(s); this.root = root; this.$ = $;
     root.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) { b.blur(); act(b.dataset.act); } });
     this.el = { play: $('.play'), title: $('.title'), results: $('.results'), pause: $('.pause'), score: $('.score>b'), chain: $('.chain'), chainN: $('.chain b'), chainBar: $('.chain i'), clock: $('.clock'), time: $('.clock b'), strip: $('.strip i'), hull: $('.hull'), ropes: $('.ropes'), hint: $('.hint'), banner: $('.banner'), hurt: $('.hurt'), live: $('.live'), best: $('.best'), sound: $('.sound'), corner: $('.corner') };
-    this.el.hull.innerHTML = '<svg viewBox="0 0 24 22"><path d="M12 21L2.6 11.6A5.9 5.9 0 0 1 12 4.7a5.9 5.9 0 0 1 9.4 6.9z"/></svg>'.repeat(PLAYER.integrity); this.el.ropes.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="7.5"/><path d="M12 17.5l-3 5"/></svg>'.repeat(BULL.ropes);
+    this.el.hull.innerHTML = '<svg viewBox="0 0 24 22"><path d="M12 21L2.6 11.6A5.9 5.9 0 0 1 12 4.7a5.9 5.9 0 0 1 9.4 6.9z"/></svg>'.repeat(PLAYER.integrity); this.el.ropes.innerHTML = '<svg class="bull" viewBox="0 0 34 24"><path d="M3 2c0 7 4 9 8 9M31 2c0 7-4 9-8 9"/><ellipse cx="17" cy="14" rx="7" ry="8"/></svg>' + '<svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="7.5"/><path d="M12 17.5l-3 5"/></svg>'.repeat(BULL.ropes);
     this.pops = Array.from({ length: 12 }, () => { const p = document.createElement('div'); p.className = 'pop'; this.el.play.append(p); return p; }); this.nextPop = 0; this.motions = new Map();
-    this.seen = {};
+    this.seen = {}; this.setSound(true);
   }
 
   show(screen) {
@@ -39,7 +39,7 @@ export class ForgeHud {
   }
 
   setBest(best) { this.el.best.hidden = best <= 0; this.el.best.innerHTML = `Best <b>${number(best)}</b>`; }
-  setSound(on) { this.el.sound.textContent = on ? 'Sound on' : 'Sound off'; this.el.sound.setAttribute('aria-pressed', String(on)); }
+  setSound(on) { this.el.sound.innerHTML = `<svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z"/><path class="line" d="${on ? 'M16.5 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13' : 'M16.5 9l5 6M21.5 9l-5 6'}"/></svg>`; this.el.sound.setAttribute('aria-pressed', String(on)); }
   say(text) { this.el.live.textContent = text; }
 
   /** Write only what changed since the last frame. */
@@ -54,7 +54,7 @@ export class ForgeHud {
     this.once('chain', world.chain, (v) => { el.chain.classList.toggle('on', v > 1); el.chain.classList.toggle('hot', v >= 5); if (v > 1) el.chainN.textContent = `×${v}`; });
     if (world.chain > 1) el.chainBar.style.setProperty('--left', Math.max(0, world.chainClock / CHAIN.window).toFixed(3));
     this.once('hull', world.kilo.integrity, (v) => { [...el.hull.children].forEach((c, i) => c.classList.toggle('gone', i >= v)); el.hull.classList.toggle('low', v === 1); el.hull.setAttribute('aria-label', `Integrity ${v} of ${PLAYER.integrity}`); });
-    this.once('ropes', world.bull ? BULL.ropes - world.bull.ropes : world.tamed ? BULL.ropes : -1, (v) => { el.ropes.hidden = v < 0; [...el.ropes.children].forEach((c, i) => c.classList.toggle('on', i < v)); el.ropes.setAttribute('aria-label', `Bull roped ${Math.max(0, v)} of ${BULL.ropes}`); });
+    this.once('ropes', world.bull ? BULL.ropes - world.bull.ropes : world.tamed ? BULL.ropes : -1, (v) => { el.ropes.hidden = v < 0; el.ropes.querySelectorAll('.bull ~ svg').forEach((c, i) => c.classList.toggle('on', i < v)); el.ropes.setAttribute('aria-label', `Bull roped ${Math.max(0, v)} of ${BULL.ropes}`); });
     this.once('hint', hint, (v) => { el.hint.hidden = !v; if (v) el.hint.innerHTML = v; });
     this.animate(dt);
     const hurt = Number(el.hurt.style.opacity) || 0; if (hurt > 0) el.hurt.style.opacity = Math.max(0, hurt - dt * 1.6).toFixed(3);
@@ -78,7 +78,7 @@ export class ForgeHud {
   /** `small` stands under the text; `tag` over it, saying why it paid so much. */
   pop(text, at, color, size = 1, small = '', tag = '') {
     // While a banner is up its band is taken: anything that would land there appears just under it.
-    const busy = this.motions.has(this.el.banner), low = innerHeight * 0.27, clear = busy && at.y < low ? low : Math.max(innerHeight * 0.25, at.y), taken = this.pops.filter((o) => this.motions.has(o) && Math.abs(o.at.x - at.x) < innerWidth * 0.16 && Math.abs(o.at.y - clear) < innerHeight * 0.1), y = taken.length ? Math.max(...taken.map((o) => o.at.y)) + innerHeight * 0.1 : clear, p = this.pops[this.nextPop]; p.at = { x: at.x, y }; this.nextPop = (this.nextPop + 1) % this.pops.length; p.textContent = text; if (tag) p.prepend(Object.assign(document.createElement('i'), { textContent: tag })); if (small) p.append(Object.assign(document.createElement('small'), { textContent: small })); p.style.color = color; p.style.fontSize = `${2.5 * size}em`; const high = y < innerHeight * 0.33; p.style.left = `${Math.max(high ? innerWidth * 0.31 : 90, Math.min(high ? innerWidth * 0.62 : innerWidth - 90, at.x))}px`; // up there the corners belong to the score and the gates
+    const busy = this.motions.has(this.el.banner), low = innerHeight * 0.27, top = innerHeight * (0.2 + 0.06 * size), clear = busy && at.y < low ? low : Math.max(top, at.y), taken = this.pops.filter((o) => this.motions.has(o) && Math.abs(o.at.x - at.x) < innerWidth * 0.16 && Math.abs(o.at.y - clear) < innerHeight * 0.1), y = taken.length ? Math.max(...taken.map((o) => o.at.y)) + innerHeight * 0.1 : clear, p = this.pops[this.nextPop]; p.at = { x: at.x, y }; this.nextPop = (this.nextPop + 1) % this.pops.length; p.textContent = text; if (tag) p.prepend(Object.assign(document.createElement('i'), { textContent: tag })); if (small) p.append(Object.assign(document.createElement('small'), { textContent: small })); p.style.color = color; p.style.fontSize = `${2.5 * size}em`; const high = y < innerHeight * 0.33; p.style.left = `${Math.max(high ? innerWidth * 0.31 : 90, Math.min(high ? innerWidth * 0.62 : innerWidth - 90, at.x))}px`; // up there the corners belong to the score and the gates
      p.style.top = `${y}px`; this.motions.set(p, { t: 0, life: 1.1, rise: true }); }
 
   results(r, best, isRecord) {

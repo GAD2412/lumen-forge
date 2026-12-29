@@ -44,7 +44,8 @@ export class PlasmaTrail {
       float flow = 0.72 + 0.28 * sin(vD.z * 7.0 - uTime * 19.0) * sin(vD.z * 2.3 + uTime * 5.0), wob = 0.1 * sin(vD.z * 9.0 - uTime * 24.0);
       float core = smoothstep(0.3, 0.05, abs(vD.x + wob)), glow = pow(max(0.0, 1.0 - d), 1.8), flick = mix(1.0, step(0.35, fract(sin(floor(vD.z * 5.0) * 91.7) * 43.1 + uTime * 3.0)), smoothstep(0.7, 0.95, vD.y));
       gl_FragColor = vec4((hue() * glow * (1.25 + 0.5 * uPower) * flow + vec3(1.2,1.6,1.7) * core) * life * flick, 1.0); }`, this.uniforms);
-    this.curtain = new Strip(scene, 460, true, `${tint} void main(){ float up = vD.x * 0.5 + 0.5, life = 1.0 - smoothstep(0.6, 0.95, vD.y); float tongue = 0.6 + 0.4 * sin(vD.z * 5.0 - uTime * 13.0); gl_FragColor = vec4(hue() * pow(max(0.0, 1.0 - up), 2.2) * tongue * life * (0.45 + 0.35 * uPower), 1.0); }`, this.uniforms);
+    this.curtain = new Strip(scene, 460, true, `${tint} void main(){ float up = vD.x * 0.5 + 0.5, life = (1.0 - smoothstep(0.6, 0.95, vD.y)) * smoothstep(0.0, 0.07, vD.y); // it starts behind KILO, never over him
+      float tongue = 0.6 + 0.4 * sin(vD.z * 5.0 - uTime * 13.0); gl_FragColor = vec4(hue() * pow(max(0.0, 1.0 - up), 2.2) * tongue * life * (0.45 + 0.35 * uPower), 1.0); }`, this.uniforms);
     this.head = { x: 0, z: 0, age: 0, s: 0 }; this.slot = { x: 0, z: 0, age: 0, s: 0 };
   }
 

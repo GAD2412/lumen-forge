@@ -34,9 +34,9 @@ function faceMaterial(top, bottom) {
 export class Wordmark {
   constructor(m) {
     this.root = new T.Group();
-    this.faces = [faceMaterial([1.0, 0.98, 0.9], [0.5, 0.8, 1.0]), faceMaterial([1.0, 0.74, 0.2], [0.98, 0.3, 0.03])];
+    this.faces = [faceMaterial([1.0, 0.98, 0.9], [0.5, 0.8, 1.0]), faceMaterial([1.1, 0.86, 0.2], [1.05, 0.36, 0.03])];
     this.stars = []; const top = this.line('BUG', this.faces[0], m.cyanSoft, m), low = this.line('RODEO', this.faces[1], m.magentaSoft, m);
-    this.width = low.width; const k = Math.min(1.7, (low.width * 0.89) / top.width); low.group.scale.x = low.group.scale.y = 0.89; top.group.position.y = 1.03; top.group.scale.x = top.group.scale.y = k; this.height = 1.03 + k;
+    this.width = low.width; const k = Math.min(1.7, (low.width * 0.89) / top.width); low.group.scale.x = 0.89; low.group.scale.y = 0.98; top.group.position.y = 1.12; top.group.scale.x = top.group.scale.y = k; this.height = 1.12 + k;
     this.low = low.group; this.root.add(top.group, low.group);
   }
 
@@ -123,7 +123,7 @@ export class TitleScene {
   layout() {
     const { camera } = this.stage, { hero, word } = this, c = STAGES[this.mode], back = Math.max(1, 1.6 / camera.aspect);
     camera.fov = 30; camera.updateProjectionMatrix(); camera.position.set(...c.eye).multiplyScalar(back); camera.lookAt(...c.look); camera.updateMatrixWorld();
-    const D = 9, h = 2 * D * Math.tan(Math.PI / 12), w = this.w = h * camera.aspect, fit = Math.min(w, h * 1.6), size = (fit * 0.44) / word.width; // sized like the interface, by the shorter fit
+    const D = 9, h = 2 * D * Math.tan(Math.PI / 12), w = this.w = h * camera.aspect, fit = Math.min(w, h * 1.6), size = (fit * 0.43) / word.width; // sized like the interface, by the shorter fit
     this.rig.position.copy(camera.position); this.rig.quaternion.copy(camera.quaternion);
     word.root.scale.setScalar(size); word.root.position.set(-w / 2 + 0.055 * fit, h * 0.355 - size * word.height, -D); word.root.rotation.set(0.02, 0.06, 0);
     const [x, y, z, k, turn] = c.kilo; hero.root.scale.setScalar(k); hero.root.position.set(x, y, z); hero.root.rotation.set(0, turn, 0); this.warm.position.set(1, 3.4, 6); this.warm.intensity = 9;

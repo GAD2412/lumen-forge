@@ -10,7 +10,7 @@ import { FoeCast } from './foe_models.js';
 import { BullModel } from './bull_bug.js';
 import { AnchorMarks, CircuitFlash, GoldEdge, LightOrbs, PlasmaTrail, ShockRings, SparkPool } from './plasma_effects.js';
 
-const KILO_SIZE = 1.2, RIDE_HEIGHT = 2.05;
+const KILO_SIZE = 1.45, RIDE_HEIGHT = 2.05;
 const PREVIEW_EVERY = 1 / 20; // seconds between looks at what closing now would catch
 const CYAN = new T.Color(0.25, 1.3, 1.6), GOLD = new T.Color(1.7, 0.95, 0.3), MINT = new T.Color(0.45, 1.6, 1.0), PINK = new T.Color(1.7, 0.3, 0.75), RED = new T.Color(1.9, 0.35, 0.2), WHITE = new T.Color(1.5, 1.6, 1.7);
 
@@ -23,9 +23,9 @@ export class ForgeView {
     this.reactor = new StarReactor(this.arena, this.mats);
     this.space = new DeepSpace(scene, this.mats, stage.renderer);
     this.kilo = new KiloRobot(this.mats); this.kilo.root.scale.setScalar(KILO_SIZE); this.arena.add(this.kilo.root);
-    this.shadow = new T.Mesh(new T.CircleGeometry(0.85, 32).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0x02040c, transparent: true, opacity: 0.5, depthWrite: false })); this.shadow.position.y = 0.02; this.arena.add(this.shadow);
+    this.shadow = new T.Mesh(new T.CircleGeometry(1.0, 32).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0x02040c, transparent: true, opacity: 0.75, depthWrite: false })); this.shadow.position.y = 0.02; this.arena.add(this.shadow);
     // KILO's own mark on the floor. It is drawn over everything, so he is never lost behind a machine.
-    this.halo = new T.Mesh(new T.RingGeometry(0.88, 1.06, 48).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: new T.Color(0.5, 1.7, 1.9), transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending })); this.halo.position.y = 0.06; this.halo.renderOrder = 6; this.arena.add(this.halo);
+    this.halo = new T.Mesh(new T.RingGeometry(0.98, 1.1, 48).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: new T.Color(0.35, 1.25, 1.45), transparent: true, opacity: 0.8, depthWrite: false })); this.halo.position.y = 0.06; this.halo.renderOrder = 2; this.arena.add(this.halo);
     this.cast = new FoeCast(this.arena, this.mats);
     this.bull = new BullModel(this.mats); this.arena.add(this.bull.root); this.puff = 0;
     this.trail = new PlasmaTrail(this.arena); this.sparks = new SparkPool(this.arena); this.rings = new ShockRings(this.arena); this.flash = new CircuitFlash(this.arena);
@@ -59,7 +59,7 @@ export class ForgeView {
     const aspect = this.stage.camera.aspect, fit = Math.max(1, 1.52 / aspect), k = 1 - Math.exp(-dt * 3), { pitch, distance, z, follow, mind } = this.lens, bx = bull ? (bull.x - kilo.x) * mind : 0, bz = bull ? (bull.z - kilo.z) * mind : 0, dist = (distance - this.push * 2.6) * fit;
     this.push = Math.max(0, this.push - dt * 1.5);
     this.look.x += (kilo.x * follow + bx - this.look.x) * k; this.look.z += (z + kilo.z * follow + bz - this.look.z) * k; this.look.y = 0;
-    const stay = (v, at, lo, hi) => Math.max(at - hi, Math.min(at - lo, v)), [side, up, down] = this.free; this.look.x = stay(this.look.x, kilo.x, -side, side); this.look.z = stay(this.look.z, kilo.z, riding ? 1.9 : -up, down); // the numbers never cover him
+    const stay = (v, at, lo, hi) => Math.max(at - hi, Math.min(at - lo, v)), [side, up, down] = this.free; this.look.x = stay(this.look.x, kilo.x, -side, side); this.look.z = stay(this.look.z, kilo.z, riding ? 2.7 : -up, down); // the numbers never cover him
     this.eye.set(this.look.x, Math.sin(pitch) * dist, this.look.z + Math.cos(pitch) * dist);
     this.stage.frame(this.eye, this.look, dt);
   }
@@ -112,8 +112,8 @@ export class ForgeView {
     const heading = Math.hypot(kilo.vx, kilo.vz) > 0.5 ? Math.atan2(kilo.vx, kilo.vz) : this.heading ?? Math.PI;
     let spin = (heading - (this.heading ?? heading)) % (Math.PI * 2); if (spin > Math.PI) spin -= Math.PI * 2; if (spin < -Math.PI) spin += Math.PI * 2;
     this.heading = heading; this.turn += ((dt > 0 ? spin / dt : 0) - this.turn) * 0.25;
-    this.kilo.root.position.copy(this.point); this.shadow.position.x = kilo.x; this.shadow.position.z = kilo.z;
-    this.kilo.root.position.y = world.tamed ? RIDE_HEIGHT : 0; if (world.tamed) { this.kilo.root.rotation.y = heading; this.kilo.poseRide(dt, 'happy'); } else this.kilo.run(dt, { vx: kilo.vx, vz: kilo.vz, spin: this.turn, power: 0.95 + (world.chain - 1) * 0.12, hurt: kilo.mercy > 0.45 });
+    const b = world.bull; this.kilo.chased = b && (b.state === 'charge' || (b.state === 'aim' && b.locked)) && Math.hypot(b.x - kilo.x, b.z - kilo.z) < 7 && (kilo.x - b.x) * Math.sin(b.aim) + (kilo.z - b.z) * Math.cos(b.aim) > 0; this.kilo.root.position.copy(this.point); this.shadow.position.x = kilo.x; this.shadow.position.z = kilo.z;
+    this.kilo.root.position.y = world.tamed ? RIDE_HEIGHT : 0; this.kilo.root.scale.setScalar(world.tamed ? 1.2 : KILO_SIZE); if (world.tamed) { this.kilo.root.rotation.y = heading; this.kilo.poseRide(dt, 'happy'); } else this.kilo.run(dt, { vx: kilo.vx, vz: kilo.vz, spin: this.turn, power: 0.95 + (world.chain - 1) * 0.12, hurt: kilo.mercy > 0.45 });
     this.kilo.root.visible = kilo.mercy <= 0 || kilo.mercy > 1.05 || Math.sin(t * 38) > -0.35;
     this.halo.position.x = kilo.x; this.halo.position.z = kilo.z; this.halo.scale.setScalar(1 + 0.05 * Math.sin(t * 6));
     this.kilo.nozzle.getWorldPosition(this.spool); this.arena.worldToLocal(this.spool);

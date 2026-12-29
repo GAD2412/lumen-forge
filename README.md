@@ -1,41 +1,38 @@
-# LUMEN FORGE
+# BUG RODEO · LUMEN FORGE
 
 [![make.fun · u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31](https://make.fun/badge/u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31.svg)](https://make.fun/bounty/u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31?utm_source=github&utm_medium=readme&utm_campaign=u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31)
 [![rank](https://make.fun/badge/u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31/GAD2412/lumen-forge/rank.svg)](https://make.fun/bounty/u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31)
 [![reward](https://make.fun/badge/u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31/GAD2412/lumen-forge/reward.svg)](https://make.fun/bounty/u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31?utm_source=github&utm_medium=readme&utm_campaign=u-kaji-titi-neon-arcade-sprint-best-60-second-arcade-ff334e31)
 
-**Loop the bugs. Dodge the danger. Power the star.** A 60-second bug rodeo in 3D for the arrow keys.
+**Dodge the bull. Loop the bugs.** A 60-second bug rodeo in 3D for the arrow keys.
 
-![The title screen: KILO rides a giant screaming bug while a stinger flies at him](screenshots/1-title.jpg)
+![The title screen: KILO holds a plasma lasso round three bugs while a huge horned bug glares over his shoulder](screenshots/1-title.jpg)
 
-KILO, a small star-forging robot, trails a line of light. Close it round the bugs and they are caught, and the more you catch at once, the more each one pays. Every catch powers a golden gate. Raise all three, break ECLIPSE, then circle the star before the minute is up.
+KILO, a small robot, draws a line of plasma wherever he goes. Cross your own line and the loop shuts: everything inside is caught, and the more you catch at once, the more each one pays. BULL BUG is after him. Let him charge, step aside, and he frightens the bugs into one bunch and knocks himself silly on the rim. That is the moment: loop the bunch, loop the bull. Three ropes tame him, and you ride him to the bell.
 
-![KILO about to close a loop round a herd of bugs, with a stinger on the floor](screenshots/2-play.jpg)
+![BULL BUG charges past KILO, who has a bunch of bugs almost inside his loop](screenshots/2-play.jpg)
 
-## What is on the floor
+## Who is on the floor
 
 | Who | What it does | What to do |
 | --- | --- | --- |
-| Pink bugs | never hurt; graze in herds and run from KILO together | drive a herd together, then loop it |
-| Golden bug | fast, worth five, gone in nine seconds | drop everything |
-| Stinger | the one danger: a red star under it, then a red lane it dashes down | leave the lane; its sting sticks in the floor and it is easy prey |
-| ECLIPSE | lands at 40 seconds and marks the floor red before it strikes | leave the red; loop it while its core is open |
-
-A stinger that dashes through a herd bowls it over, so a dodge can set up the next catch.
+| Pink bugs | never hurt; run from KILO, and huddle when the bull charges | herd a bunch together, then loop it |
+| BULL BUG | paws the ground, sets a red lane, and charges down it | step out of the lane at the last moment: OLÉ, the next loop pays double |
+| The same, dizzy | sits seeing stars after he hits the rim or a golden gate | run a loop round him; he steps out of one on ground you have already looped twice |
 
 ## Golden gates
 
-Four bugs raise a gate: a low golden rail from the star to the rim. Fly out over a gate, round the bugs, and back over the same gate. The gate closes the loop for you, so you draw one side less, your line lasts longer and the catch pays double. Then the gate is dark for two seconds.
+Every catch powers the nearest gate: a low golden rail from the star to the rim. Fly out over a gate, round the bugs, and back over the same gate. The gate shuts the loop for you, so you draw one side less, and the catch pays double. A loop round the bull shut on gold counts as two ropes. Then the gate is dark for two seconds.
 
 ## The minute
 
-| From | Level | What changes |
-| --- | --- | --- |
-| 0 s | First light | one sleepy herd, no danger |
-| 12 s | Stampede | bigger herds, the first stinger |
-| 27 s | Full swarm | the herds grow again and run faster |
-| 40 s | ECLIPSE | every gate you raised tears a layer off it as it lands |
-| 50 s | OVERDRIVE | all three gates stand and turn, ECLIPSE's core stays bare, it strikes without rest, and every catch pays double |
+| From | What changes |
+| --- | --- |
+| 0 s | bugs only, no danger |
+| 8 s | BULL BUG arrives |
+| 22 s | more bugs, and he is quicker |
+| 36 s | he may turn at the rim and charge again |
+| 50 s | last rodeo: every gate is up, he tires, and one rope tames him |
 
 ## Run it
 
@@ -56,15 +53,15 @@ Add `?quality=low` on a modest computer. The game also lowers its own resolution
 
 ## Scoring
 
-- A catch pays `sum of the bugs × group × gold × combo`. A bug is worth 100, a stinger 300, a golden bug 500. The group factor rewards herding: one pays ×1, three ×2, five ×3, nine ×5.
-- The combo climbs to ×8. Only a loop with three or more raises it, and it lasts four seconds. A smaller catch keeps it alive.
-- A gate pays 1,500 and mends one heart. The gates OVERDRIVE raises for you pay nothing.
-- ECLIPSE has six layers. A loop round its open core takes two, or three when it closes on gold. Breaking it pays 5,000.
-- Circling the star then wins the run and pays 10,000. After that nothing can hurt KILO, and every catch pays double until the clock stops.
+- A catch pays `100 × bugs × group × combo`, doubled by an OLÉ and doubled again on gold. The group factor rewards herding: one pays ×1, three ×2, five ×3, nine ×5.
+- The combo climbs to ×8. Only a loop with three or more raises it. A smaller catch keeps it alive.
+- Raising a gate pays 1,000. The gates the last ten seconds raise for you pay nothing.
+- Each rope on the bull pays 2,000 and taming him 10,000. After that nothing can hurt KILO, he runs bugs down from the bull's back, and every catch pays double until the clock stops.
 - Lasting the minute pays 1,000, and 2,000 more without a single hit, provided you raised a gate.
+- A loop round the dark star pays nothing, so laps of the arena are worth nothing.
 - Ranks: S from 60,000, A from 35,000, B from 18,000, C from 7,000.
 
-A run ends one of three ways: **YOU WIN** with the star lit, **TIME UP** when KILO lasted but the star stayed dark, or **LOOPED!** when he ran out of hearts.
+A run ends one of three ways: **TAMED!**, **SO CLOSE!** when KILO lasted but the bull is still wild, or **HOOKED!** when he ran out of hearts.
 
 ## How it is built
 
@@ -76,10 +73,11 @@ npm test                    # rules and geometry
 npm run balance             # autopilots of several skills play many runs and print a table
 node tools/flowtest.mjs     # every screen and key in a real Chrome
 node tools/playtest.mjs     # a full run with real key presses, with frame times
+node tools/clearview.mjs    # KILO is never under a number, wherever he stands
 npm run shots               # takes screenshots/ from the running game
 ```
 
-The three browser tools also need `playwright-core` and an installed Google Chrome. For the screenshots an autopilot plays an ordinary run by the ordinary rules, and the game is photographed at the moments listed in `shots.json`.
+The browser tools also need `playwright-core` and an installed Google Chrome. For the screenshots an autopilot plays an ordinary run by the ordinary rules, and the game is photographed at the moments listed in `shots.json`.
 
 ## Credits
 

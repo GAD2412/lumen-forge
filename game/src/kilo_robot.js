@@ -297,7 +297,7 @@ export class KiloRobot {
     this.arm(0, -s * 0.9 * v + 2.5 * g, 0.28 + 0.12 * v + 0.5 * g, 0.5 + 0.8 * v - 0.6 * g, 0.7 - 0.6 * g);
     this.arm(1, s * 0.9 * v - 0.5 * g, 0.28 + 0.12 * v + 0.7 * g, 0.5 + 0.8 * v, 0.7);
     this.reel.rotation.x -= dt * (1.5 + 16 * v);
-    this.setMood(hurt ? 'hurt' : this.gesture > 0.15 ? 'happy' : power > 1.35 ? 'fierce' : 'focus');
+    this.setMood(hurt ? 'hurt' : this.chased ? 'scream' : this.gesture > 0.15 ? 'happy' : power > 1.35 ? 'fierce' : 'focus');
     this.setPower(power);
   }
 
